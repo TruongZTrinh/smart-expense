@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-01",
+  "version": "0.2.0",
+  "versionCode": 2,
+  "schemaVersion": 1,
+  "package": "com.smartexpense.app",
+  "abi": "arm64-v8a",
+  "artifact": "artifacts/android/smart-expense-0.2.0-preview-arm64.apk",
+  "bytes": 65186243,
+  "sha256": "db7697c8957acdbf266980cd940702020a2ef8aa2e38f97647b93ad982944fb4",
+  "embeddedBundleBytes": 5106532,
+  "requiresMetro": false,
+  "signing": "existing repository development key, not owner production signing",
+  "certificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+  "previousArtifactPreserved": "artifacts\\SmartExpense-arm64-development.apk",
+  "previousArtifactSha256": "3045b43f9369f6f9c9d1095498dda388ddf62f4f27e78d14859eeb26e53f9bf6",
+  "automaticAndroidBackup": false,
+  "sqlcipherSymbolMarker": true,
+  "physicalDeviceVerified": false,
+  "installedOnDevice": false,
+  "buildLog": "docs/android-0.2.0-final-input-build.log",
+  "sourceFilesSha256": {
+    "packages/core/src/parser.ts": "30d843ad28e3e78af609b2674bebf015921b71e588d1225f192766489a42873f",
+    "packages/core/src/bank-layouts.ts": "27fec23bf1c6035b6671bead0ca430d35f4c69287c635f44bc5bc4b257bdbd6d",
+    "apps/mobile/src/app.tsx": "6efb1cde13f80a189873a8673d6c411554e0b1277a28523cf3320081ee7b5b14",
+    "apps/mobile/app.json": "c4759be0c5d324e1baea5fade98dc671591f241a5ffd025cd821f0f865061fc9"
+  }
+}

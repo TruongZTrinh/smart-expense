@@ -1,0 +1,2121 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  AccessibilityInfo,
+  AppState,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useColorScheme,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import * as Crypto from "expo-crypto";
+import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
+import * as Haptics from "expo-haptics";
+import * as FileSystem from "expo-file-system/legacy";
+import * as DocumentPicker from "expo-document-picker";
+import * as Sharing from "expo-sharing";
+import * as Notifications from "expo-notifications";
+import {
+  Leaf,
+  LayoutDashboard,
+  ArrowLeftRight,
+  ScanLine,
+  ChartNoAxesCombined,
+  Wallet,
+  Settings,
+  Plus,
+  X,
+  ShieldCheck,
+  ArrowUpRight,
+  ArrowDownLeft,
+} from "lucide-react-native";
+import {
+  monthOf,
+  vietnamDate,
+  balance,
+  totals,
+  categorySpend,
+  categorize,
+  duplicate,
+  upsert,
+  parseText,
+  parseBankText,
+  processRecurring,
+  moneyText,
+  translator,
+  demoLedger,
+  emptyLedger,
+  LedgerSchema,
+  AccountSchema,
+  CategorySchema,
+  RecurringSchema,
+  BudgetSchema,
+  seal,
+  unseal,
+  tokens,
+  type Ledger,
+  type Account,
+  type Transaction,
+  type CaptureDraft,
+} from "@expense/core";
+import CaptureNative from "native-smart-capture";
+import { CsvPanel } from "./csv-panel";
+import { openNativeVault, persistNative, closeNativeVault } from "./storage";
+const id = () => Crypto.randomUUID();
+type Editor =
+  | "transaction"
+  | "account"
+  | "budget"
+  | "recurring"
+  | "category"
+  | "rule"
+  | "backup"
+  | "restore"
+  | null;
+export function ExpenseApp() {
+  const [ledger, setLedger] = useState<Ledger | null>(null),
+    [demo, setDemo] = useState(false),
+    [tab, setTab] = useState("home"),
+    [editor, setEditor] = useState<Editor>(null),
+    [accountToEdit, setAccountToEdit] = useState<Account | undefined>(),
+    [existing, setExisting] = useState<Transaction | undefined>(),
+    [draft, setDraft] = useState<CaptureDraft | undefined>(),
+    [busy, setBusy] = useState(false),
+    [search, setSearch] = useState(""),
+    [filter, setFilter] = useState("all"),
+    [accountFilter, setAccountFilter] = useState("all"),
+    [categoryFilter, setCategoryFilter] = useState("all"),
+    [captureText, setCaptureText] = useState(""),
+    [drafts, setDrafts] = useState<CaptureDraft[]>([]),
+    [month, setMonth] = useState(monthOf(new Date().toISOString())),
+    [reduceMotion, setReduceMotion] = useState(false),
+    [message, setMessage] = useState("");
+  const lRef = useRef(ledger);
+  lRef.current = ledger;
+  const demoRef = useRef(demo);
+  demoRef.current = demo;
+  const scheme = useColorScheme();
+  const palette =
+    tokens[ledger?.settings.theme ?? (scheme === "dark" ? "dark" : "light")];
+  const s = styles(palette);
+  const tr = translator(ledger?.settings.locale ?? "en"),
+    m = (n: number) => moneyText(n, ledger?.settings.locale ?? "en");
+  const showError = (e: unknown) =>
+    Alert.alert(
+      "Please check",
+      e instanceof Error ? e.message : "Could not complete. Try again.",
+    );
+  async function commit(next: Ledger) {
+    const valid = LedgerSchema.parse(next);
+    if (!demoRef.current) await persistNative(valid);
+    setLedger(valid);
+  }
+  const locked = useRef(false);
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduceMotion,
+    );
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!ledger || !CaptureNative) return;
+    const visible = ledger.settings.widgetEnabled && !demo;
+    void CaptureNative.updateWidget(
+      visible
+        ? moneyText(
+            totals(ledger.transactions, monthOf(new Date().toISOString()))
+              .expense,
+            ledger.settings.locale,
+          )
+        : null,
+    ).catch(() => {});
+  }, [ledger, demo]);
+  async function lock() {
+    if (locked.current) return;
+    locked.current = true;
+    setEditor(null);
+    setExisting(undefined);
+    setDraft(undefined);
+    setDrafts([]);
+    setCaptureText("");
+    try {
+      if (!demoRef.current) await closeNativeVault();
+    } catch (e) {
+      showError(e);
+    } finally {
+      setLedger(null);
+      locked.current = false;
+    }
+  }
+  useEffect(() => {
+    let backgroundTimer: ReturnType<typeof setTimeout> | undefined;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active" && lRef.current && !demoRef.current) {
+        clearTimeout(backgroundTimer);
+        backgroundTimer = setTimeout(() => void lock(), 60000);
+      }
+      if (state === "active") {
+        clearTimeout(backgroundTimer);
+        if (lRef.current) void receiveShared();
+      }
+    });
+    return () => {
+      clearTimeout(backgroundTimer);
+      sub.remove();
+    };
+  }, []);
+  async function open() {
+    setBusy(true);
+    try {
+      const value = processRecurring(
+        await openNativeVault(),
+        vietnamDate(new Date().toISOString()).slice(0, 10),
+        id,
+      );
+      await persistNative(value);
+      setDemo(false);
+      demoRef.current = false;
+      setLedger(value);
+    } catch (e) {
+      showError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function receiveShared() {
+    if (!CaptureNative) return;
+    try {
+      const uri = await CaptureNative.consumeSharedImage();
+      if (uri) {
+        setTab("scan");
+        await recognize(uri);
+      }
+    } catch (e) {
+      showError(e);
+    }
+  }
+  useEffect(() => {
+    if (ledger) void receiveShared();
+  }, [Boolean(ledger)]);
+  async function recognize(uri: string) {
+    if (!CaptureNative)
+      throw Error("Native OCR is available on Android development builds.");
+    setBusy(true);
+    let temporary: string | undefined;
+    try {
+      const image = await ImageManipulator.manipulateAsync(
+        uri,
+        [{ resize: { width: 1600 } }],
+        { compress: 1, format: ImageManipulator.SaveFormat.PNG },
+      );
+      temporary = image.uri;
+      const text = await CaptureNative.recognize(image.uri);
+      const candidate = parseBankText(text);
+      setDrafts((prev) => [...prev, candidate]);
+      setTab("scan");
+    } catch (e) {
+      showError(e);
+    } finally {
+      if (temporary)
+        await FileSystem.deleteAsync(temporary, { idempotent: true });
+      setBusy(false);
+    }
+  }
+  async function pickImage(camera = false) {
+    try {
+      const permission = camera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted)
+        throw Error("Allow image access in device settings, then try again.");
+      const result = camera
+        ? await ImagePicker.launchCameraAsync({ quality: 1 })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ["images"],
+            allowsMultipleSelection: true,
+            selectionLimit: 10,
+            quality: 1,
+          });
+      if (!result.canceled)
+        for (const asset of result.assets) await recognize(asset.uri);
+    } catch (e) {
+      showError(e);
+    }
+  }
+  function edit(t?: Transaction, d?: CaptureDraft) {
+    setExisting(t);
+    setDraft(d);
+    setEditor("transaction");
+  }
+  if (!ledger)
+    return (
+      <SafeAreaView style={s.safe}>
+        <StatusBar style={palette === tokens.dark ? "light" : "dark"} />
+        <View style={s.gate}>
+          <View style={s.logo}>
+            <Leaf color="#fff" size={34} />
+          </View>
+          <Text style={s.brand}>SmartExpense.</Text>
+          <Text style={s.hero}>Your money,{"\n"}a little clearer.</Text>
+          <Text style={s.subtitle}>
+            Track everyday spending. Capture banking screenshots. Keep your
+            records on your device.
+          </Text>
+          <View style={s.trust}>
+            <ShieldCheck color={palette.accent} size={22} />
+            <Text style={s.body}>Encrypted. Local. Yours.</Text>
+          </View>
+          <Action
+            title={busy ? "Unlocking…" : "Create or unlock vault"}
+            onPress={() => void open()}
+            disabled={busy}
+            s={s}
+          />
+          <Action
+            title="Explore demo workspace"
+            secondary
+            onPress={() => {
+              setDemo(true);
+              demoRef.current = true;
+              setLedger(demoLedger());
+            }}
+            s={s}
+          />
+          <Text style={s.helper}>
+            A real vault requires device biometrics and a development build with
+            SQLCipher. Demo data stays in memory.
+          </Text>
+          <Text style={s.helper}>
+            iOS capture integration is planned; manual tracking is shared.
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  const summary = totals(ledger.transactions, month),
+    spent = summary.expense,
+    total = ledger.accounts.reduce(
+      (n, a) => n + balance(a, ledger.transactions),
+      0,
+    ),
+    rows = ledger.transactions
+      .filter(
+        (t) =>
+          !t.deletedAt &&
+          monthOf(t.occurredAt) === month &&
+          (tab !== "history" ||
+            filter === "all" ||
+            (filter === "pending"
+              ? t.status === "pending"
+              : t.type === filter)) &&
+          (tab !== "history" ||
+            `${t.title} ${t.note ?? ""}`
+              .toLowerCase()
+              .includes(search.toLowerCase())) &&
+          (tab !== "history" ||
+            accountFilter === "all" ||
+            t.accountId === accountFilter ||
+            t.destinationAccountId === accountFilter) &&
+          (tab !== "history" ||
+            categoryFilter === "all" ||
+            t.categoryId === categoryFilter),
+      )
+      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  const cats = ledger.categories.map((c) => ({
+    ...c,
+    spent: categorySpend(ledger.transactions, c.id, month),
+    budget: ledger.budgets.find(
+      (b) => b.categoryId === c.id && b.month === month,
+    ),
+  }));
+  const txRow = (t: Transaction) => (
+    <Pressable
+      key={t.id}
+      accessibilityRole="button"
+      accessibilityLabel={`Edit ${t.title}, ${m(t.amountMinor)}`}
+      onPress={() => edit(t)}
+      style={({ pressed }) => [s.transaction, pressed && s.pressed]}
+    >
+      <View style={s.txIcon}>
+        {t.type === "income" ? (
+          <ArrowDownLeft size={20} color={palette.accent} />
+        ) : t.type === "transfer" ? (
+          <ArrowLeftRight size={20} color={palette.accent} />
+        ) : (
+          <ArrowUpRight size={20} color={palette.accent} />
+        )}
+      </View>
+      <View style={s.grow}>
+        <Text style={s.rowTitle}>{t.title}</Text>
+        <Text style={s.meta}>
+          {ledger.categories.find((c) => c.id === t.categoryId)?.name ??
+            "Transfer"}{" "}
+          ·{" "}
+          {t.status === "pending"
+            ? "Review needed"
+            : ledger.accounts.find((a) => a.id === t.accountId)?.name}
+        </Text>
+      </View>
+      <View>
+        <Text
+          style={[s.rowTitle, t.type === "income" && { color: palette.accent }]}
+        >
+          {t.type === "income" ? "+" : t.type === "expense" ? "−" : ""}
+          {m(t.amountMinor)}
+        </Text>
+        <Text style={[s.meta, { textAlign: "right" }]}>
+          {new Intl.DateTimeFormat(ledger.settings.locale, {
+            month: "short",
+            day: "numeric",
+          }).format(new Date(t.occurredAt))}
+        </Text>
+      </View>
+    </Pressable>
+  );
+  return (
+    <SafeAreaView style={s.safe} edges={["top", "left", "right"]}>
+      <StatusBar style={ledger.settings.theme === "dark" ? "light" : "dark"} />
+      <View style={s.header}>
+        <View style={s.inline}>
+          <Leaf color={palette.accent} size={25} />
+          <Text style={s.brand}>SmartExpense.</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          onPress={() => setTab("settings")}
+          style={s.iconButton}
+        >
+          <Settings color={palette.text} size={22} />
+        </Pressable>
+      </View>
+      {busy && (
+        <Text accessibilityLiveRegion="polite" style={s.status}>
+          Working on your device…
+        </Text>
+      )}
+      {message !== "" && (
+        <Pressable onPress={() => setMessage("")} style={s.status}>
+          <Text style={s.body}>{message}</Text>
+        </Pressable>
+      )}
+      {tab === "history" ? (
+        <View style={s.content}>
+          <Text style={s.heading}>{tr("transactions")}</Text>
+          <TextInput
+            style={s.input}
+            accessibilityLabel="Search transactions"
+            placeholder={tr("search")}
+            placeholderTextColor={palette.muted}
+            value={search}
+            onChangeText={setSearch}
+          />
+          <TextInput
+            style={s.input}
+            accessibilityLabel="Month YYYY-MM"
+            value={month}
+            onChangeText={(v) => {
+              setMonth(v);
+            }}
+            placeholder="YYYY-MM"
+          />
+          <Choice
+            options={["all", "expense", "income", "transfer", "pending"]}
+            value={filter}
+            onChange={setFilter}
+            s={s}
+          />
+          <Action title={tr("add")} onPress={() => edit()} s={s} />
+          <View style={s.columns}>
+            <NativeSelect
+              label="Account"
+              value={accountFilter}
+              onChange={setAccountFilter}
+              options={[
+                { id: "all", name: "All accounts" },
+                ...ledger.accounts,
+              ]}
+              s={s}
+            />
+            <NativeSelect
+              label="Category"
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              options={[
+                { id: "all", name: "All categories" },
+                ...ledger.categories,
+              ]}
+              s={s}
+            />
+          </View>
+          <FlatList
+            data={rows}
+            keyExtractor={(t) => t.id}
+            renderItem={({ item }) => txRow(item)}
+            contentContainerStyle={{ paddingBottom: 20 }}
+            ListEmptyComponent={<Text style={s.helper}>{tr("noData")}</Text>}
+          />
+        </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={s.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
+          {tab === "home" && (
+            <>
+              <Text style={s.eyebrow}>
+                {demo
+                  ? tr("demo")
+                  : new Intl.DateTimeFormat(ledger.settings.locale, {
+                      weekday: "long",
+                      month: "long",
+                      day: "numeric",
+                    }).format(new Date())}
+              </Text>
+              <Text style={s.heading}>{tr("welcome")}</Text>
+              <Text style={s.subtitle}>{tr("subtitle")}</Text>
+              <View style={s.balance}>
+                <View style={s.between}>
+                  <Text style={s.balanceLabel}>{tr("balance")}</Text>
+                  <Wallet color="#d0e8dc" size={22} />
+                </View>
+                <Text style={s.balanceNumber}>{m(total)}</Text>
+                <Text style={s.balanceLabel}>
+                  Across {ledger.accounts.length} accounts
+                </Text>
+              </View>
+              <View style={s.columns}>
+                <View style={[s.card, s.half]}>
+                  <ArrowDownLeft color={palette.accent} size={20} />
+                  <Text style={s.meta}>{tr("income")}</Text>
+                  <Text style={s.metric}>{m(summary.income)}</Text>
+                </View>
+                <View style={[s.card, s.half]}>
+                  <ArrowUpRight color="#af723f" size={20} />
+                  <Text style={s.meta}>{tr("expense")}</Text>
+                  <Text style={s.metric}>{m(spent)}</Text>
+                </View>
+              </View>
+              <Action title={tr("add")} onPress={() => edit()} s={s} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open Smart Capture"
+                onPress={() => setTab("scan")}
+                style={({ pressed }) => [
+                  s.captureShortcut,
+                  pressed && s.pressed,
+                ]}
+              >
+                <ScanLine size={24} color={palette.accent} />
+                <View style={s.grow}>
+                  <Text style={s.rowTitle}>Skip the typing</Text>
+                  <Text style={s.helper}>
+                    Review a screenshot or bank message.
+                  </Text>
+                </View>
+              </Pressable>
+              <View style={s.card}>
+                <View style={s.between}>
+                  <Text style={s.cardTitle}>{tr("budget")}</Text>
+                  <Text style={s.rowTitle}>
+                    {Math.round((spent / ledger.settings.monthlyBudget) * 100)}%
+                    used
+                  </Text>
+                </View>
+                <View style={s.progress}>
+                  <View
+                    style={[
+                      s.progressFill,
+                      {
+                        width: `${Math.min(100, (spent / ledger.settings.monthlyBudget) * 100)}%`,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={s.meta}>
+                  {m(ledger.settings.monthlyBudget - spent)} {tr("remaining")}
+                </Text>
+              </View>
+              <View style={s.between}>
+                <Text style={s.cardTitle}>{tr("recent")}</Text>
+                <Pressable
+                  onPress={() => setTab("history")}
+                  accessibilityRole="button"
+                  style={s.iconButton}
+                >
+                  <Text style={s.link}>View all</Text>
+                </Pressable>
+              </View>
+              {rows.slice(0, 5).map(txRow)}
+              {!rows.length && (
+                <Text style={s.helper}>
+                  Add your first transaction to get started.
+                </Text>
+              )}
+            </>
+          )}
+          {tab === "scan" && (
+            <>
+              <Text style={s.heading}>{tr("capture")}</Text>
+              <Text style={s.subtitle}>
+                Less typing. More time for everything else.
+              </Text>
+              <View
+                style={[s.card, { alignItems: "center", paddingVertical: 35 }]}
+              >
+                <ScanLine size={55} color={palette.accent} />
+                <Text style={s.cardTitle}>A screenshot is all it takes.</Text>
+                <Text style={[s.helper, { textAlign: "center" }]}>
+                  Choose up to 10 screenshots, or share an image from another
+                  Android app. Recognition stays on your device.
+                </Text>
+                <Action
+                  title="Choose screenshots"
+                  onPress={() => void pickImage()}
+                  disabled={busy}
+                  s={s}
+                />
+                <Action
+                  title="Scan a receipt"
+                  secondary
+                  onPress={() => void pickImage(true)}
+                  disabled={busy}
+                  s={s}
+                />
+              </View>
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Quick text or bank message</Text>
+                <TextInput
+                  multiline
+                  style={[s.input, { minHeight: 110 }]}
+                  accessibilityLabel="Capture text"
+                  placeholder="Ăn sáng 35k, cà phê 25k, đổ xăng 50k…"
+                  placeholderTextColor={palette.muted}
+                  value={captureText}
+                  onChangeText={setCaptureText}
+                />
+                <Action
+                  title="Create text drafts"
+                  onPress={() => {
+                    try {
+                      setDrafts([...drafts, ...parseText(captureText)]);
+                      setCaptureText("");
+                    } catch (e) {
+                      showError(e);
+                    }
+                  }}
+                  s={s}
+                />
+                <Action
+                  title="Parse bank message"
+                  secondary
+                  onPress={() => {
+                    try {
+                      setDrafts([...drafts, parseBankText(captureText)]);
+                      setCaptureText("");
+                    } catch (e) {
+                      showError(e);
+                    }
+                  }}
+                  s={s}
+                />
+              </View>
+              {drafts.map((d, i) => (
+                <View key={i} style={s.card}>
+                  <Text style={s.cardTitle}>{d.title}</Text>
+                  <Text style={s.body}>
+                    {d.amountMinor ? m(d.amountMinor) : "Amount needs review"}
+                  </Text>
+                  {d.warnings.map((w) => (
+                    <Text key={w} style={s.warning}>
+                      {w}
+                    </Text>
+                  ))}
+                  <Action
+                    title="Review draft"
+                    onPress={() => edit(undefined, d)}
+                    s={s}
+                  />
+                  <Action
+                    title="Discard"
+                    secondary
+                    onPress={() => setDrafts(drafts.filter((_, j) => j !== i))}
+                    s={s}
+                  />
+                </View>
+              ))}
+            </>
+          )}
+          {tab === "reports" && (
+            <>
+              <Text style={s.heading}>{tr("reports")}</Text>
+              <Field
+                label="Month (YYYY-MM)"
+                value={month}
+                onChange={setMonth}
+                s={s}
+              />
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Your spending plan</Text>
+                <Text style={s.bigNumber}>{m(spent)}</Text>
+                <Text style={s.meta}>
+                  of {m(ledger.settings.monthlyBudget)} this month
+                </Text>
+                <Action
+                  title="Set budget"
+                  secondary
+                  onPress={() => setEditor("budget")}
+                  s={s}
+                />
+              </View>
+              {cats
+                .filter((c) => c.spent || c.budget)
+                .map((c) => (
+                  <View key={c.id} style={s.card}>
+                    <View style={s.between}>
+                      <Text style={s.rowTitle}>{c.name}</Text>
+                      <Text style={s.rowTitle}>{m(c.spent)}</Text>
+                    </View>
+                    <View style={s.progress}>
+                      <View
+                        style={[
+                          s.progressFill,
+                          {
+                            width: `${Math.min(100, (c.spent / (c.budget?.limitMinor ?? spent ?? 1)) * 100)}%`,
+                            backgroundColor: c.color,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text style={s.meta}>
+                      {c.budget
+                        ? `${m(c.budget.limitMinor - c.spent)} remaining`
+                        : `${Math.round((c.spent / (spent || 1)) * 100)}% of spending`}
+                    </Text>
+                  </View>
+                ))}
+              <Text style={s.cardTitle}>Year at a glance</Text>
+              <View style={s.card}>
+                {Array.from({ length: 12 }, (_, i) => {
+                  const mo = `${month.slice(0, 4)}-${String(i + 1).padStart(2, "0")}`,
+                    t = totals(ledger.transactions, mo);
+                  return (
+                    <View key={mo} style={s.yearRow}>
+                      <Text style={s.meta}>{mo}</Text>
+                      <Text style={s.meta}>
+                        In {m(t.income)} / Out {m(t.expense)}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={s.between}>
+                <Text style={s.cardTitle}>Recurring & subscriptions</Text>
+                <Pressable
+                  style={s.iconButton}
+                  accessibilityLabel="Add recurring schedule"
+                  onPress={() => setEditor("recurring")}
+                >
+                  <Plus color={palette.accent} size={24} />
+                </Pressable>
+              </View>
+              {ledger.recurring.map((r) => (
+                <View style={s.card} key={r.id}>
+                  <Text style={s.rowTitle}>{r.title}</Text>
+                  <Text style={s.meta}>
+                    {m(r.amountMinor)} · {r.frequency} · next {r.nextDate}
+                  </Text>
+                  <Action
+                    title={r.active ? "Pause" : "Resume"}
+                    secondary
+                    onPress={() =>
+                      void commit({
+                        ...ledger,
+                        recurring: ledger.recurring.map((x) =>
+                          x.id === r.id ? { ...x, active: !x.active } : x,
+                        ),
+                      }).catch(showError)
+                    }
+                    s={s}
+                  />
+                  <Action
+                    title="Delete schedule"
+                    secondary
+                    onPress={() =>
+                      Alert.alert("Delete schedule?", r.title, [
+                        { text: "Cancel" },
+                        {
+                          text: "Delete",
+                          style: "destructive",
+                          onPress: () =>
+                            void commit({
+                              ...ledger,
+                              recurring: ledger.recurring.filter(
+                                (x) => x.id !== r.id,
+                              ),
+                            }).catch(showError),
+                        },
+                      ])
+                    }
+                    s={s}
+                  />
+                </View>
+              ))}
+              <Action
+                title="Add recurring"
+                onPress={() => setEditor("recurring")}
+                s={s}
+              />
+            </>
+          )}
+          {tab === "wallets" && (
+            <>
+              <Text style={s.heading}>{tr("accounts")}</Text>
+              {ledger.accounts.map((a) => (
+                <View key={a.id} style={s.card}>
+                  <View style={s.between}>
+                    <Wallet size={26} color={a.color} />
+                    <Text style={s.meta}>{a.kind}</Text>
+                  </View>
+                  <Text style={s.cardTitle}>{a.name}</Text>
+                  <Text style={s.bigNumber}>
+                    {m(balance(a, ledger.transactions))}
+                  </Text>
+                  <Text style={s.meta}>Opening {m(a.openingMinor)}</Text>
+                  <Action
+                    title="Edit account"
+                    secondary
+                    onPress={() => {
+                      setAccountToEdit(a);
+                      setEditor("account");
+                    }}
+                    s={s}
+                  />
+                  <Action
+                    title="Delete empty account"
+                    secondary
+                    onPress={() => {
+                      if (
+                        ledger.accounts.length === 1 ||
+                        ledger.transactions.some(
+                          (t) =>
+                            t.accountId === a.id ||
+                            t.destinationAccountId === a.id,
+                        ) ||
+                        ledger.recurring.some((r) => r.accountId === a.id)
+                      ) {
+                        Alert.alert(
+                          "Account in use",
+                          "Keep at least one account. Accounts with records cannot be deleted.",
+                        );
+                        return;
+                      }
+                      Alert.alert("Delete account?", a.name, [
+                        { text: "Cancel" },
+                        {
+                          text: "Delete",
+                          style: "destructive",
+                          onPress: () =>
+                            void commit({
+                              ...ledger,
+                              accounts: ledger.accounts.filter(
+                                (x) => x.id !== a.id,
+                              ),
+                            }).catch(showError),
+                        },
+                      ]);
+                    }}
+                    s={s}
+                  />
+                </View>
+              ))}
+              <Action
+                title="Add account"
+                onPress={() => {
+                  setAccountToEdit(undefined);
+                  setEditor("account");
+                }}
+                s={s}
+              />
+              <Action
+                title="Transfer between accounts"
+                secondary
+                onPress={() =>
+                  edit(undefined, {
+                    title: "Account transfer",
+                    type: "transfer",
+                    warnings: [],
+                  })
+                }
+                s={s}
+              />
+            </>
+          )}
+          {tab === "settings" && (
+            <>
+              <Text style={s.heading}>{tr("settings")}</Text>
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Your workspace</Text>
+                <Choice
+                  options={["light", "dark"]}
+                  value={ledger.settings.theme}
+                  onChange={(v) =>
+                    void commit({
+                      ...ledger,
+                      settings: {
+                        ...ledger.settings,
+                        theme: v as "light" | "dark",
+                      },
+                    }).catch(showError)
+                  }
+                  s={s}
+                />
+                <Choice
+                  options={["en", "vi"]}
+                  value={ledger.settings.locale}
+                  onChange={(v) =>
+                    void commit({
+                      ...ledger,
+                      settings: {
+                        ...ledger.settings,
+                        locale: v as "en" | "vi",
+                      },
+                    }).catch(showError)
+                  }
+                  s={s}
+                />
+                <Text style={s.helper}>
+                  Core navigation is translated. Advanced setup guidance is in
+                  English. Currency: VND.
+                </Text>
+                <Action
+                  title="Lock vault"
+                  secondary
+                  onPress={() => void lock()}
+                  s={s}
+                />
+              </View>
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Backups & privacy</Text>
+                <Text style={s.helper}>
+                  This device has its own vault. There is no cloud sync. Backups
+                  use a separate passphrase and work across web and mobile.
+                </Text>
+                <Action
+                  title="Export encrypted backup"
+                  onPress={() => setEditor("backup")}
+                  s={s}
+                />
+                <Action
+                  title="Restore encrypted backup"
+                  secondary
+                  onPress={() => setEditor("restore")}
+                  s={s}
+                />
+                {demo && (
+                  <Action
+                    title="Create a real vault"
+                    secondary
+                    onPress={() => void open()}
+                    s={s}
+                  />
+                )}
+              </View>
+              <View style={s.card}>
+                <CsvPanel ledger={ledger} onSave={commit} />
+              </View>
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Categories & rules</Text>
+                <Text style={s.helper}>
+                  {ledger.categories.map((c) => c.name).join(" · ")}
+                </Text>
+                <Action
+                  title="Add category"
+                  secondary
+                  onPress={() => setEditor("category")}
+                  s={s}
+                />
+                <Action
+                  title="Add merchant rule"
+                  secondary
+                  onPress={() => setEditor("rule")}
+                  s={s}
+                />
+                {ledger.rules.map((r) => (
+                  <Text key={r.id} style={s.meta}>
+                    {r.keyword} →{" "}
+                    {ledger.categories.find((c) => c.id === r.categoryId)?.name}
+                  </Text>
+                ))}
+              </View>
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Android notification capture</Text>
+                <Text style={s.helper}>
+                  Opt-in capture reads only approved banking apps and rejects
+                  authentication messages. Only transaction candidates are
+                  queued, encrypted with Android Keystore. Confirm each draft.
+                </Text>
+                <Action
+                  title="Enable capture & open permission settings"
+                  secondary
+                  onPress={() => {
+                    if (!CaptureNative) {
+                      Alert.alert(
+                        "Android only",
+                        "Use an Android development build.",
+                      );
+                      return;
+                    }
+                    CaptureNative.setNotificationCapture(true);
+                    CaptureNative.requestNotificationAccess();
+                  }}
+                  s={s}
+                />
+                <Action
+                  title="Disable notification capture"
+                  secondary
+                  onPress={() => {
+                    CaptureNative?.setNotificationCapture(false);
+                    setMessage("Capture disabled.");
+                  }}
+                  s={s}
+                />
+                <Action
+                  title="Review queued notifications"
+                  secondary
+                  onPress={async () => {
+                    try {
+                      if (!CaptureNative)
+                        throw Error("Android development build required");
+                      const pending =
+                        await CaptureNative.pendingNotifications();
+                      setDrafts([
+                        ...drafts,
+                        ...pending.map((n) => ({
+                          ...n,
+                          source: "notification" as const,
+                          warnings: [
+                            "Check notification time and amount against your bank.",
+                          ],
+                        })),
+                      ]);
+                      setTab("scan");
+                      setMessage(
+                        `${pending.length} queued drafts. Clear the queue after saving.`,
+                      );
+                    } catch (e) {
+                      showError(e);
+                    }
+                  }}
+                  s={s}
+                />
+                <Action
+                  title="Clear notification queue"
+                  secondary
+                  onPress={() =>
+                    Alert.alert(
+                      "Clear queue?",
+                      "Unsaved notification candidates will be removed.",
+                      [
+                        { text: "Cancel" },
+                        {
+                          text: "Clear",
+                          style: "destructive",
+                          onPress: () =>
+                            void CaptureNative?.clearNotifications(),
+                        },
+                      ],
+                    )
+                  }
+                  s={s}
+                />
+              </View>
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Daily reminder</Text>
+                <Text style={s.helper}>
+                  Add the SmartExpense widget from your launcher. Amounts are
+                  hidden by default. Enabling the summary makes this month’s
+                  expenses visible on your home screen; it refreshes when you
+                  use the app.
+                </Text>
+                <Action
+                  title={
+                    ledger.settings.widgetEnabled
+                      ? "Hide widget amounts"
+                      : "Show expenses on home widget"
+                  }
+                  secondary
+                  onPress={() =>
+                    void commit({
+                      ...ledger,
+                      settings: {
+                        ...ledger.settings,
+                        widgetEnabled: !ledger.settings.widgetEnabled,
+                      },
+                    }).catch(showError)
+                  }
+                  s={s}
+                />
+                <Action
+                  title="Remind me at 8 PM"
+                  secondary
+                  onPress={async () => {
+                    try {
+                      await Notifications.setNotificationChannelAsync(
+                        "reminders",
+                        {
+                          name: "Spending reminders",
+                          importance: Notifications.AndroidImportance.DEFAULT,
+                        },
+                      );
+                      const p = await Notifications.requestPermissionsAsync();
+                      if (!p.granted)
+                        throw Error(
+                          "Notification permission is needed for reminders",
+                        );
+                      await Notifications.cancelAllScheduledNotificationsAsync();
+                      await Notifications.scheduleNotificationAsync({
+                        content: {
+                          title: "A little check-in",
+                          body: "Record today’s spending when you have a moment.",
+                        },
+                        trigger: {
+                          type: Notifications.SchedulableTriggerInputTypes
+                            .DAILY,
+                          hour: 20,
+                          minute: 0,
+                          channelId: "reminders",
+                        },
+                      });
+                      setMessage("Daily reminder set for 8 PM.");
+                    } catch (e) {
+                      showError(e);
+                    }
+                  }}
+                  s={s}
+                />
+                <Action
+                  title="Turn reminder off"
+                  secondary
+                  onPress={() =>
+                    void Notifications.cancelAllScheduledNotificationsAsync()
+                      .then(() => setMessage("Reminder disabled."))
+                      .catch(showError)
+                  }
+                  s={s}
+                />
+              </View>
+            </>
+          )}
+          <Text style={[s.helper, { textAlign: "center", marginVertical: 24 }]}>
+            {demo
+              ? "Demo changes are not saved."
+              : "Encrypted locally · No cloud sync"}
+            {"\n"}Small habits. A clearer tomorrow.
+          </Text>
+        </ScrollView>
+      )}
+      <View style={s.tabs}>
+        {(
+          [
+            ["home", LayoutDashboard, "Home"],
+            ["history", ArrowLeftRight, "History"],
+            ["scan", ScanLine, "Scan"],
+            ["reports", ChartNoAxesCombined, "Reports"],
+            ["wallets", Wallet, "Wallets"],
+          ] as const
+        ).map(([key, Icon, label]) => (
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }}
+            accessibilityLabel={label}
+            key={key}
+            onPress={() => setTab(key)}
+            style={({ pressed }) => [s.tab, pressed && s.pressed]}
+          >
+            <View style={key === "scan" ? s.scanTab : undefined}>
+              <Icon
+                size={22}
+                color={
+                  key === "scan"
+                    ? "#fff"
+                    : tab === key
+                      ? palette.accent
+                      : palette.muted
+                }
+              />
+            </View>
+            <Text
+              style={[
+                s.tabLabel,
+                tab === key && { color: palette.accent, fontWeight: "700" },
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <Modal
+        visible={editor !== null}
+        animationType={reduceMotion ? "none" : "slide"}
+        onRequestClose={() => setEditor(null)}
+      >
+        <SafeAreaView style={s.safe}>
+          <View style={s.header}>
+            <Text style={s.cardTitle}>
+              {editor === "transaction"
+                ? existing
+                  ? "Edit transaction"
+                  : tr("review")
+                : editor === "backup"
+                  ? "Encrypted backup"
+                  : editor === "restore"
+                    ? "Restore backup"
+                    : `Add ${editor}`}
+            </Text>
+            <Pressable
+              accessibilityLabel="Close form"
+              style={s.iconButton}
+              onPress={() => setEditor(null)}
+            >
+              <X color={palette.text} size={24} />
+            </Pressable>
+          </View>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+          >
+            <ScrollView
+              contentContainerStyle={s.scroll}
+              keyboardShouldPersistTaps="handled"
+            >
+              <EditorForm
+                key={`${editor}-${existing?.id ?? ""}-${draft?.title ?? ""}`}
+                kind={editor}
+                ledger={ledger}
+                existing={existing}
+                accountToEdit={accountToEdit}
+                draft={draft}
+                month={month}
+                s={s}
+                onSave={async (next) => {
+                  await commit(next);
+                  if (draft)
+                    setDrafts((prev) => prev.filter((d) => d !== draft));
+                  setEditor(null);
+                  void Haptics.notificationAsync(
+                    Haptics.NotificationFeedbackType.Success,
+                  ).catch(() => {});
+                }}
+                onDone={() => setEditor(null)}
+              />
+              {editor === "transaction" && existing && (
+                <Action
+                  title="Delete transaction"
+                  secondary
+                  onPress={() =>
+                    Alert.alert("Delete transaction?", existing.title, [
+                      { text: "Cancel" },
+                      {
+                        text: "Delete",
+                        style: "destructive",
+                        onPress: () =>
+                          void commit({
+                            ...ledger,
+                            transactions: ledger.transactions.map((t) =>
+                              t.id === existing.id
+                                ? {
+                                    ...t,
+                                    deletedAt: new Date().toISOString(),
+                                    version: t.version + 1,
+                                  }
+                                : t,
+                            ),
+                          })
+                            .then(() => setEditor(null))
+                            .catch(showError),
+                      },
+                    ])
+                  }
+                  s={s}
+                />
+              )}
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+type S = ReturnType<typeof styles>;
+function NativeSelect({
+  label,
+  value,
+  onChange,
+  options,
+  s,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: { id: string; name: string }[];
+  s: S;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label} filter: ${options.find((o) => o.id === value)?.name ?? "All"}`}
+        onPress={() => setOpen(true)}
+        style={[s.input, { justifyContent: "center" }]}
+      >
+        <Text style={s.meta} numberOfLines={1}>
+          {options.find((o) => o.id === value)?.name ?? "All"}
+        </Text>
+      </Pressable>
+      <Modal
+        visible={open}
+        transparent
+        animationType="none"
+        onRequestClose={() => setOpen(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            padding: 24,
+            backgroundColor: "#071a1280",
+          }}
+        >
+          <View style={[s.card, { maxHeight: "80%" }]} accessibilityViewIsModal>
+            <Text style={s.cardTitle}>{label}</Text>
+            <ScrollView contentContainerStyle={{ gap: 8 }}>
+              {options.map((o) => (
+                <Action
+                  key={o.id}
+                  title={`${o.id === value ? "✓ " : ""}${o.name}`}
+                  secondary
+                  onPress={() => {
+                    onChange(o.id);
+                    setOpen(false);
+                  }}
+                  s={s}
+                />
+              ))}
+            </ScrollView>
+            <Action title="Cancel" onPress={() => setOpen(false)} s={s} />
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+function Action({
+  title,
+  onPress,
+  s,
+  secondary = false,
+  disabled = false,
+}: {
+  title: string;
+  onPress: () => void;
+  s: S;
+  secondary?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.button,
+        secondary && s.secondary,
+        pressed && s.pressed,
+        disabled && { opacity: 0.5 },
+      ]}
+    >
+      <Text style={[s.buttonText, secondary && s.secondaryText]}>{title}</Text>
+    </Pressable>
+  );
+}
+function Field({
+  label,
+  value,
+  onChange,
+  s,
+  number = false,
+  secure = false,
+  multiline = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  s: S;
+  number?: boolean;
+  secure?: boolean;
+  multiline?: boolean;
+}) {
+  return (
+    <View style={s.field}>
+      <Text style={s.label}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        style={[s.input, multiline && { minHeight: 90 }]}
+        value={value}
+        onChangeText={onChange}
+        keyboardType={number ? "number-pad" : "default"}
+        secureTextEntry={secure}
+        multiline={multiline}
+        autoCapitalize={secure ? "none" : "sentences"}
+      />
+    </View>
+  );
+}
+function Choice({
+  options,
+  value,
+  onChange,
+  s,
+}: {
+  options: string[];
+  value: string;
+  onChange: (v: string) => void;
+  s: S;
+}) {
+  return (
+    <View style={s.choices}>
+      {options.map((v) => (
+        <Pressable
+          key={v}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: v === value }}
+          onPress={() => onChange(v)}
+          style={[s.chip, v === value && s.chipActive]}
+        >
+          <Text style={[s.chipText, v === value && s.chipActiveText]}>{v}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+function EditorForm({
+  kind,
+  ledger: l,
+  existing: t,
+  accountToEdit: a,
+  draft: d,
+  month,
+  s,
+  onSave,
+  onDone,
+}: {
+  kind: Editor;
+  ledger: Ledger;
+  existing?: Transaction;
+  accountToEdit?: Account;
+  draft?: CaptureDraft;
+  month: string;
+  s: S;
+  onSave: (l: Ledger) => Promise<void>;
+  onDone: () => void;
+}) {
+  const [title, setTitle] = useState(
+      kind === "account" ? (a?.name ?? "") : (t?.title ?? d?.title ?? ""),
+    ),
+    [amount, setAmount] = useState(
+      String(
+        kind === "account"
+          ? (a?.openingMinor ?? "")
+          : (t?.amountMinor ?? d?.amountMinor ?? ""),
+      ),
+    ),
+    [type, setType] = useState(t?.type ?? d?.type ?? "expense"),
+    [account, setAccount] = useState(t?.accountId ?? l.accounts[0].id),
+    [destination, setDestination] = useState(
+      t?.destinationAccountId ?? l.accounts[1]?.id ?? "",
+    ),
+    [category, setCategory] = useState(
+      t?.categoryId ?? categorize(d?.title ?? "", l),
+    ),
+    [date, setDate] = useState(
+      t?.occurredAt ?? d?.occurredAt ?? new Date().toISOString(),
+    ),
+    [note, setNote] = useState(t?.note ?? ""),
+    [provider, setProvider] = useState(t?.provider ?? d?.provider ?? ""),
+    [reference, setReference] = useState(t?.reference ?? d?.reference ?? ""),
+    [frequency, setFrequency] = useState("monthly"),
+    [accountType, setAccountType] = useState(a?.kind ?? "bank"),
+    [duplicateConfirmed, setDuplicateConfirmed] = useState(false),
+    [password, setPassword] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  async function share(content: string, name: string) {
+    if (!(await Sharing.isAvailableAsync()))
+      throw Error("File sharing is unavailable");
+    const path = FileSystem.cacheDirectory + name;
+    try {
+      await FileSystem.writeAsStringAsync(path, content);
+      await Sharing.shareAsync(path, { mimeType: "application/json" });
+    } finally {
+      await FileSystem.deleteAsync(path, { idempotent: true });
+    }
+  }
+  async function submit() {
+    setBusy(true);
+    setError("");
+    try {
+      if (kind === "backup") {
+        await share(
+          JSON.stringify(await seal(l, password, Crypto.getRandomBytes)),
+          "smart-expense-backup.json",
+        );
+        onDone();
+        return;
+      }
+      if (kind === "restore") {
+        const result = await DocumentPicker.getDocumentAsync({
+          type: "application/json",
+          copyToCacheDirectory: true,
+        });
+        if (result.canceled) return;
+        const file = result.assets[0];
+        if ((file.size ?? 0) > 50000000) throw Error("Backup is too large");
+        try {
+          const value = LedgerSchema.parse(
+            await unseal(
+              JSON.parse(await FileSystem.readAsStringAsync(file.uri)),
+              password,
+            ),
+          );
+          Alert.alert(
+            "Replace all records?",
+            "Make a backup of your current vault first.",
+            [
+              { text: "Cancel" },
+              {
+                text: "Replace",
+                style: "destructive",
+                onPress: () =>
+                  void onSave(value).catch((e) => setError(String(e))),
+              },
+            ],
+          );
+        } finally {
+          await FileSystem.deleteAsync(file.uri, { idempotent: true });
+        }
+        return;
+      }
+      let next = l;
+      if (kind === "transaction") {
+        const now = new Date().toISOString();
+        const value: Transaction = {
+          id: t?.id ?? id(),
+          title,
+          type,
+          amountMinor: Number(amount),
+          currency: "VND",
+          accountId: account,
+          destinationAccountId: type === "transfer" ? destination : undefined,
+          categoryId: type === "transfer" ? undefined : category,
+          occurredAt: new Date(date).toISOString(),
+          note,
+          source:
+            t?.source ??
+            d?.source ??
+            (d?.provider ? "screenshot" : d ? "text" : "manual"),
+          provider: provider || undefined,
+          reference: reference || undefined,
+          status: "confirmed",
+          createdAt: t?.createdAt ?? now,
+          updatedAt: now,
+          version: t?.version ?? 1,
+        };
+        const dupe = duplicate(
+          value,
+          l.transactions.filter((x) => x.id !== value.id),
+        );
+        if (dupe && !duplicateConfirmed)
+          throw Error(
+            `Possible duplicate: ${dupe.title}. Review the existing record.`,
+          );
+        next = upsert(l, value);
+      }
+      if (kind === "account") {
+        const accountValue = AccountSchema.parse({
+          id: a?.id ?? id(),
+          name: title,
+          kind: accountType,
+          openingMinor: Number(amount || 0),
+          color: "#185B46",
+        });
+        next = {
+          ...l,
+          accounts: [
+            ...l.accounts.filter((x) => x.id !== accountValue.id),
+            accountValue,
+          ],
+        };
+      }
+      if (kind === "category") {
+        const c = CategorySchema.parse({
+          id: id(),
+          name: title,
+          color: "#5277AC",
+          icon: "CircleDot",
+        });
+        next = { ...l, categories: [...l.categories, c] };
+      }
+      if (kind === "rule") {
+        if (!title.trim()) throw Error("Enter a keyword");
+        next = {
+          ...l,
+          rules: [
+            { id: id(), keyword: title.trim(), categoryId: category },
+            ...l.rules,
+          ],
+        };
+      }
+      if (kind === "budget") {
+        const b = BudgetSchema.parse({
+          id: id(),
+          categoryId: category,
+          month,
+          limitMinor: Number(amount),
+        });
+        next = {
+          ...l,
+          budgets:
+            title === "overall"
+              ? l.budgets
+              : [
+                  ...l.budgets.filter(
+                    (x) => !(x.month === month && x.categoryId === category),
+                  ),
+                  b,
+                ],
+          settings: {
+            ...l.settings,
+            monthlyBudget:
+              title === "overall" ? b.limitMinor : l.settings.monthlyBudget,
+          },
+        };
+      }
+      if (kind === "recurring") {
+        const r = RecurringSchema.parse({
+          id: id(),
+          title,
+          type: type === "income" ? "income" : "expense",
+          amountMinor: Number(amount),
+          accountId: account,
+          categoryId: category,
+          frequency,
+          nextDate: date.slice(0, 10),
+          active: true,
+        });
+        next = { ...l, recurring: [...l.recurring, r] };
+      }
+      await onSave(next);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Check your details and try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={s.form}>
+      {kind === "transaction" && (
+        <>
+          {d?.recipient && (
+            <>
+              <Text style={s.helper}>Recipient: {d.recipient}</Text>
+              <Action
+                title="Use recipient as title"
+                secondary
+                onPress={() => setTitle(d.recipient!)}
+                s={s}
+              />
+            </>
+          )}
+          <Field
+            label="Bank or provider"
+            value={provider}
+            onChange={setProvider}
+            s={s}
+          />
+          <Field
+            label="Transaction reference"
+            value={reference}
+            onChange={setReference}
+            s={s}
+          />
+        </>
+      )}
+      {d?.warnings.map((w) => (
+        <Text key={w} style={s.warning}>
+          {w}
+        </Text>
+      ))}
+      {kind === "backup" || kind === "restore" ? (
+        <>
+          <Text style={s.helper}>
+            Use at least 10 characters. This passphrase encrypts backups and is
+            separate from device biometrics. There is no recovery.
+          </Text>
+          <Field
+            label="Backup passphrase"
+            value={password}
+            onChange={setPassword}
+            secure
+            s={s}
+          />
+        </>
+      ) : (
+        <>
+          {kind !== "budget" && (
+            <Field
+              label={
+                kind === "account"
+                  ? "Account name"
+                  : kind === "category"
+                    ? "Category name"
+                    : kind === "rule"
+                      ? "Merchant keyword"
+                      : "Title"
+              }
+              value={title}
+              onChange={setTitle}
+              s={s}
+            />
+          )}
+          {!["category", "rule"].includes(kind ?? "") && (
+            <Field
+              label={
+                kind === "account" ? "Opening balance (VND)" : "Amount (VND)"
+              }
+              value={amount}
+              onChange={setAmount}
+              number
+              s={s}
+            />
+          )}
+          {kind === "account" && (
+            <Choice
+              options={["bank", "cash", "wallet"]}
+              value={accountType}
+              onChange={(v) => setAccountType(v as Account["kind"])}
+              s={s}
+            />
+          )}
+          {(kind === "transaction" || kind === "recurring") &&
+            (Platform.OS === "android" && CaptureNative ? (
+              <>
+                <Text style={s.label}>
+                  {kind === "recurring" ? "Next due date" : "Date & time"}
+                </Text>
+                <Action
+                  title={new Intl.DateTimeFormat(l.settings.locale, {
+                    dateStyle: "medium",
+                    ...(kind === "transaction"
+                      ? { timeStyle: "short" as const }
+                      : {}),
+                  }).format(new Date(date))}
+                  secondary
+                  onPress={() =>
+                    void CaptureNative!
+                      .pickDate(date, kind === "transaction")
+                      .then(setDate)
+                      .catch((e) => setError(String(e)))
+                  }
+                  s={s}
+                />
+              </>
+            ) : (
+              <>
+                <Text style={s.label}>Type</Text>
+                <Choice
+                  options={
+                    kind === "transaction"
+                      ? ["expense", "income", "transfer"]
+                      : ["expense", "income"]
+                  }
+                  value={type}
+                  onChange={(v) => setType(v as typeof type)}
+                  s={s}
+                />
+                <Text style={s.label}>Account</Text>
+                <Choice
+                  options={l.accounts.map((a) => a.name)}
+                  value={l.accounts.find((a) => a.id === account)?.name ?? ""}
+                  onChange={(v) =>
+                    setAccount(l.accounts.find((a) => a.name === v)!.id)
+                  }
+                  s={s}
+                />
+              </>
+            ))}
+          {type === "transfer" && kind === "transaction" ? (
+            <>
+              <Text style={s.label}>Destination account</Text>
+              <Choice
+                options={l.accounts
+                  .filter((a) => a.id !== account)
+                  .map((a) => a.name)}
+                value={l.accounts.find((a) => a.id === destination)?.name ?? ""}
+                onChange={(v) =>
+                  setDestination(l.accounts.find((a) => a.name === v)!.id)
+                }
+                s={s}
+              />
+            </>
+          ) : (
+            ["transaction", "recurring", "rule", "budget"].includes(
+              kind ?? "",
+            ) && (
+              <>
+                <Text style={s.label}>Category</Text>
+                <Choice
+                  options={l.categories.map((c) => c.name)}
+                  value={
+                    l.categories.find((c) => c.id === category)?.name ?? ""
+                  }
+                  onChange={(v) =>
+                    setCategory(l.categories.find((c) => c.name === v)!.id)
+                  }
+                  s={s}
+                />
+              </>
+            )
+          )}
+          {kind === "budget" && (
+            <Choice
+              options={["category", "overall"]}
+              value={title || "category"}
+              onChange={setTitle}
+              s={s}
+            />
+          )}
+          {(kind === "transaction" || kind === "recurring") && (
+            <Field
+              label={
+                kind === "recurring"
+                  ? "Next due date (YYYY-MM-DD)"
+                  : "Date & time (YYYY-MM-DDTHH:mm:ss+07:00)"
+              }
+              value={date}
+              onChange={setDate}
+              s={s}
+            />
+          )}
+          {kind === "transaction" && (
+            <Field
+              label="Note"
+              value={note}
+              onChange={setNote}
+              multiline
+              s={s}
+            />
+          )}
+          {kind === "recurring" && (
+            <Choice
+              options={["weekly", "monthly", "yearly"]}
+              value={frequency}
+              onChange={setFrequency}
+              s={s}
+            />
+          )}
+        </>
+      )}
+      {error.startsWith("Possible duplicate") && (
+        <Action
+          title={
+            duplicateConfirmed
+              ? "Confirmed: separate transaction"
+              : "I checked: this is a separate transaction"
+          }
+          secondary
+          onPress={() => setDuplicateConfirmed(!duplicateConfirmed)}
+          s={s}
+        />
+      )}
+      {error !== "" && (
+        <Text accessibilityRole="alert" style={s.error}>
+          {error}
+        </Text>
+      )}
+      <Action
+        title={
+          busy
+            ? "Working…"
+            : kind === "backup"
+              ? "Export encrypted backup"
+              : kind === "restore"
+                ? "Choose backup & restore"
+                : "Save"
+        }
+        onPress={() => void submit()}
+        disabled={busy}
+        s={s}
+      />
+    </View>
+  );
+}
+function styles(p: typeof tokens.light) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: p.bg },
+    header: {
+      paddingHorizontal: 22,
+      paddingVertical: 10,
+      backgroundColor: p.bg,
+      borderBottomWidth: 1,
+      borderBottomColor: p.border,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    brand: {
+      fontSize: 20,
+      fontWeight: "800",
+      letterSpacing: -0.7,
+      color: p.text,
+    },
+    inline: { flexDirection: "row", alignItems: "center", gap: 9 },
+    scroll: { padding: 20, paddingBottom: 36, gap: 20 },
+    content: { flex: 1, padding: 20, gap: 15 },
+    gate: { flex: 1, justifyContent: "center", padding: 30, gap: 20 },
+    logo: {
+      backgroundColor: "#185B46",
+      width: 72,
+      height: 72,
+      borderRadius: 23,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 12,
+    },
+    hero: {
+      fontSize: 44,
+      lineHeight: 49,
+      fontWeight: "700",
+      letterSpacing: -2,
+      color: p.text,
+    },
+    heading: {
+      fontSize: 29,
+      lineHeight: 37,
+      fontWeight: "700",
+      letterSpacing: -1,
+      color: p.text,
+    },
+    eyebrow: { fontSize: 12, color: p.muted },
+    subtitle: { fontSize: 15, lineHeight: 24, color: p.muted },
+    body: { fontSize: 15, color: p.text, lineHeight: 23 },
+    helper: { fontSize: 13, lineHeight: 21, color: p.muted },
+    trust: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginVertical: 5,
+    },
+    button: {
+      minHeight: 50,
+      backgroundColor: "#185B46",
+      borderRadius: 11,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 14,
+      width: "100%",
+    },
+    buttonText: { fontSize: 15, fontWeight: "700", color: "#fff" },
+    secondary: {
+      backgroundColor: p.surface,
+      borderWidth: 1,
+      borderColor: p.border,
+    },
+    secondaryText: { color: p.text },
+    pressed: { opacity: 0.7 },
+    card: {
+      backgroundColor: p.surface,
+      borderColor: p.border,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 20,
+      gap: 14,
+    },
+    captureShortcut: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      minHeight: 80,
+      padding: 18,
+      borderRadius: 12,
+      backgroundColor: p.surface,
+      borderWidth: 1,
+      borderColor: p.border,
+    },
+    cardTitle: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: p.text,
+      letterSpacing: -0.4,
+    },
+    balance: {
+      backgroundColor: "#185B46",
+      borderRadius: 12,
+      padding: 24,
+      gap: 18,
+    },
+    balanceLabel: { color: "#d0e8dc", fontSize: 13 },
+    balanceNumber: {
+      fontSize: 37,
+      fontWeight: "600",
+      color: "#fff",
+      letterSpacing: -1.5,
+      fontVariant: ["tabular-nums"],
+    },
+    columns: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+    half: { flex: 1, minWidth: 140, padding: 16 },
+    metric: {
+      fontSize: 20,
+      fontWeight: "700",
+      color: p.text,
+      letterSpacing: -0.6,
+      fontVariant: ["tabular-nums"],
+    },
+    bigNumber: {
+      fontSize: 30,
+      color: p.text,
+      fontWeight: "700",
+      letterSpacing: -1,
+    },
+    meta: { fontSize: 12, lineHeight: 19, color: p.muted },
+    between: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+    },
+    progress: {
+      height: 7,
+      backgroundColor: p.bg,
+      borderRadius: 5,
+      overflow: "hidden",
+    },
+    progressFill: { height: 7, backgroundColor: p.accent, borderRadius: 5 },
+    transaction: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 17,
+      borderBottomWidth: 1,
+      borderBottomColor: p.border,
+    },
+    txIcon: {
+      width: 39,
+      height: 39,
+      borderRadius: 12,
+      backgroundColor: p.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    grow: { flex: 1, minWidth: 0 },
+    rowTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: p.text,
+      lineHeight: 21,
+      fontVariant: ["tabular-nums"],
+    },
+    link: { fontSize: 13, color: p.accent, fontWeight: "700" },
+    iconButton: {
+      minWidth: 48,
+      minHeight: 48,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    tabs: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      backgroundColor: p.surface,
+      borderTopWidth: 1,
+      borderTopColor: p.border,
+      paddingTop: 9,
+      paddingBottom: Platform.OS === "ios" ? 28 : 18,
+    },
+    tab: {
+      flex: 1,
+      minHeight: 50,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 5,
+    },
+    tabLabel: { fontSize: 11, color: p.muted },
+    scanTab: {
+      backgroundColor: "#185B46",
+      borderRadius: 11,
+      paddingHorizontal: 13,
+      paddingVertical: 6,
+      marginTop: -9,
+    },
+    field: { gap: 8 },
+    label: { fontSize: 14, fontWeight: "600", color: p.text },
+    input: {
+      backgroundColor: p.surface,
+      borderColor: p.border,
+      borderWidth: 1,
+      borderRadius: 10,
+      padding: 14,
+      minHeight: 50,
+      fontSize: 16,
+      color: p.text,
+    },
+    choices: { flexDirection: "row", flexWrap: "wrap", gap: 9 },
+    chip: {
+      borderWidth: 1,
+      borderColor: p.border,
+      borderRadius: 8,
+      padding: 12,
+      minHeight: 48,
+      justifyContent: "center",
+      backgroundColor: p.surface,
+    },
+    chipActive: { backgroundColor: "#185B46", borderColor: "#185B46" },
+    chipText: { color: p.text, fontSize: 13 },
+    chipActiveText: { color: "#fff" },
+    form: { gap: 20 },
+    error: {
+      fontSize: 13,
+      color: p.bg === tokens.dark.bg ? "#ffaba5" : "#ac3d36",
+      lineHeight: 21,
+    },
+    warning: {
+      fontSize: 13,
+      color: p.muted,
+      lineHeight: 21,
+      borderLeftWidth: 3,
+      borderLeftColor: "#b98441",
+      paddingLeft: 12,
+    },
+    status: { backgroundColor: p.surface, padding: 12, color: p.text },
+    yearRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      gap: 12,
+      paddingVertical: 5,
+    },
+  });
+}

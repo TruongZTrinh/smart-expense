@@ -1,0 +1,35 @@
+# Working implementation status
+
+Current software milestone: [0.2.0 capture/review release](RELEASE_0.2.0.md), [verification](VALIDATION_0.2.0.md), and [progress](DEVELOPMENT_PROGRESS.md). This extends the existing implementation with synthetic-tested layout profiles and review/cancellation/privacy refinements. Physical acceptance remains deferred by owner; proceed with other ecosystem products after the independently usable preview.
+
+Reference: [original plan](REFERENCE_PLAN.md). It was adapted to a local-first, VND-only application with no backend or paid API. A source implementation is distinct from native device acceptance.
+
+| Phase           | Implementation                                                                                                         | Remaining acceptance                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 1 Foundation    | pnpm/Turbo, strict TypeScript, shared schemas, Next.js, Expo development configuration, Kotlin module, CI and lockfile | Physical-device smoke tests                                                            |
+| 2 Design        | Forest/mint tokens, responsive web workspace, native five-tab layout, both themes, accessible forms/dialogs            | Native rendered QA and translation of secondary copy                                   |
+| 3 Tracking      | Income/expenses/transfers, accounts, categories, transaction CRUD/search/filter, balances, encrypted adapters          | Device SQLCipher/biometric checks and large-history profiling                          |
+| 4 Capture       | Local browser OCR, preprocessing, ML Kit bridge, incoming share intent, batches, bank fields, duplicate review         | Real-bank accuracy benchmarks and Android intent lifecycle tests                       |
+| 5 Automation    | Vietnamese text, merchant rules, notification allowlist/OTP rejection, Keystore queue                                  | Permission revocation, process death, reboot and battery restriction tests             |
+| 6 Reports       | Monthly category reports, yearly data, budgets, anchored recurring drafts/subscriptions, native reminders              | Device reminder delivery and native interactions                                       |
+| 7 Release       | Portable encrypted backups, CSV, PWA/cache/CSP, browser/core tests, audit and decoder compatibility patch              | Native signing, device acceptance, security review and upstream tooling advisories     |
+| 8 Optional sync | Not introduced                                                                                                         | Authentication, encrypted protocol, conflict resolution, device management and backend |
+
+Android includes an opt-in launcher summary widget; financial amounts are hidden initially. Launcher behavior remains a device test. iOS native capture/sharing/widgets are future work; no iOS binary was produced on Windows.
+
+## Changes from the reference
+
+- VND-only money avoids silently mixing currencies.
+- One shared core package avoids empty architectural packages while keeping platform imports out of business logic.
+- Atomic encrypted snapshots simplify portable backups and prevent partial transfer writes. Normalize only after profiling and designing migrations.
+- Native standard controls and StyleSheet replace NativeWind/Victory/Gorhom for this first implementation; those libraries were not claimed as installed.
+- Recurring schedules produce drafts and retain their original day through short months.
+- Browser tabs acquire exclusive editing ownership; demo mode cannot replace an existing vault.
+- Hoisted pnpm installation addresses Windows CMake path limits without global registry changes.
+- Runtime dependency advisories were patched. Remaining SDK development-tooling constraints are recorded rather than hidden by incompatible major overrides.
+
+Do not call all eight phases complete. Optional synchronization is absent, device acceptance is outstanding, receipt extraction is generic, and secondary copy is not fully localized. See [TESTING.md](TESTING.md) for release gates.
+
+## UI refinement - 2026-12-01
+
+Implemented the design-first interface upgrade across web and native styling. The forest rail, grouped financial summary, labelled tablet navigation, larger controls, month context, pending-review shortcut, chart table, and associated field errors preserve the existing domain and storage contracts. See [design brief](design/UI_REDESIGN.md) and [review evidence](design/UI_REVIEW.md). Native rendered acceptance still requires a physical device; the Android export is not a device check or a new standalone APK.

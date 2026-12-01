@@ -1,0 +1,182 @@
+{
+  "checks": [
+    {
+      "theme": "light",
+      "route": "overview",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "overview",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "transactions",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "transactions",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "capture",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "capture",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "reports",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "reports",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "accounts",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "accounts",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "settings",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "route": "settings",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "overview",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "overview",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "transactions",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "transactions",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "capture",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "capture",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "reports",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "reports",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "accounts",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "accounts",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "settings",
+      "width": 1440,
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "route": "settings",
+      "width": 360,
+      "overflow": false,
+      "violations": []
+    }
+  ],
+  "errors": [],
+  "interactions": [
+    "tablet labels",
+    "chart table disclosure",
+    "Escape and focus restoration",
+    "empty filter recovery",
+    "Vietnamese settings",
+    "mobile transaction form",
+    "reduced motion"
+  ]
+}

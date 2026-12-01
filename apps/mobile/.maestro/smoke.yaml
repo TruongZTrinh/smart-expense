@@ -1,0 +1,13 @@
+appId: com.smartexpense.app
+---
+- launchApp
+- tapOn: Explore demo workspace
+- assertVisible: Your money, a little clearer.
+- tapOn: History
+- assertVisible: Transactions
+- tapOn: Scan
+- assertVisible: Smart Capture
+- tapOn: Reports
+- assertVisible: Reports & budgets
+- tapOn: Wallets
+- assertVisible: Accounts

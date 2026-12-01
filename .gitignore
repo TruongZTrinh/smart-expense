@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+.expo/
+dist/
+.turbo/
+android/
+ios/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.env*
+!.env.example
+*.apk
+*.aab
+.patches/
+*-build.log
+*.log
+artifacts/
+.test-runtime/
+.test-tmp/
+# Reproduced by the web OCR asset-copy build script.
+apps/web/public/ocr/

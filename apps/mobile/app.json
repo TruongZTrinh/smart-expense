@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "SmartExpense",
+    "slug": "smart-expense",
+    "scheme": "smartexpense",
+    "version": "0.2.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.smartexpense.app",
+      "permissions": [
+        "USE_BIOMETRIC"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "versionCode": 2,
+      "allowBackup": false
+    },
+    "ios": {
+      "bundleIdentifier": "com.smartexpense.app",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Unlock your encrypted expense records."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Select a banking screenshot for on-device recognition.",
+          "cameraPermission": "Scan a receipt on this device.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-local-authentication",
+      "expo-notifications",
+      "./plugins/withSmartCapture.js"
+    ]
+  }
+}

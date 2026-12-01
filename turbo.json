@@ -1,0 +1,9 @@
+{
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "out/**", "dist/**"]
+    },
+    "typecheck": { "dependsOn": ["^typecheck"] }
+  }
+}
