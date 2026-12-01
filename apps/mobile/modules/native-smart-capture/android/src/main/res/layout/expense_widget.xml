@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/expense_widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="22dp" android:background="@drawable/expense_widget_background">
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SmartExpense" android:textColor="#D0E8DC" android:textSize="14sp" android:textStyle="bold" />
+  <TextView android:id="@+id/expense_amount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Your money, clearer." android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:layout_marginTop="12dp" />
+  <TextView android:id="@+id/expense_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Open your private workspace" android:textColor="#D0E8DC" android:textSize="12sp" android:layout_marginTop="8dp" />
+</LinearLayout>
