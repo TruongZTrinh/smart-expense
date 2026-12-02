@@ -1,0 +1,22 @@
+// Exercise the installed Expo CLI consumers after its scoped Zod security override.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {createRequire} = require('node:module');
+const cli = path.resolve(__dirname, '../node_modules/@expo/cli/build/src/start/server');
+const scoped = createRequire(path.join(cli, 'DevToolsPlugin.schema.js'));
+assert.equal(scoped('zod/package.json').version, '4.6.7');
+const {PluginSchema, DevToolsPluginOutputSchema} = require(path.join(cli, 'DevToolsPlugin.schema.js'));
+const {createMCPDevToolsExtensionSchema} = require(path.join(cli, 'createMCPDevToolsExtensionSchema.js'));
+const plugin = {packageName:'synthetic-plugin', packageRoot:'/synthetic', cliExtensions:{description:'fixture',entryPoint:'fixture.js',commands:[{name:'inspect',title:'Inspect',environments:['cli','mcp'],parameters:[{name:'query',type:'text'},{name:'count',type:'number'},{name:'approve',type:'confirm'}]}]}};
+assert(PluginSchema.safeParse(plugin).success);
+assert(!PluginSchema.safeParse({...plugin,packageName:''}).success);
+assert(!PluginSchema.safeParse({...plugin,cliExtensions:{...plugin.cliExtensions,commands:[]}}).success);
+const schema = createMCPDevToolsExtensionSchema(PluginSchema.parse(plugin));
+assert(schema.safeParse({command:'inspect',query:'fixture',count:2,approve:false}).success);
+assert(schema.safeParse({command:'inspect'}).success);
+for (const invalid of [{command:'missing'},{command:'inspect',extra:1},{command:'inspect',count:'two'},{command:'inspect',approve:'yes'},{command:'inspect',query:42}]) assert(!schema.safeParse(invalid).success);
+assert.throws(()=>createMCPDevToolsExtensionSchema({packageName:'fixture'}), /no commands/);
+assert(DevToolsPluginOutputSchema.safeParse([{type:'text',text:'ok',level:'info'},{type:'audio',url:'https://example.test/audio'},{type:'image',url:'https://example.test/image'}]).success);
+assert(!DevToolsPluginOutputSchema.safeParse([{type:'audio',url:'invalid'}]).success);
+assert(!DevToolsPluginOutputSchema.safeParse([{type:'text',text:'ok',level:'invalid'}]).success);
+console.log('Expo CLI scoped Zod compatibility: passed both installed schema consumers, valid and rejected inputs.');
