@@ -42,7 +42,8 @@
       ],
       "expo-local-authentication",
       "expo-notifications",
-      "./plugins/withSmartCapture.js"
+      "./plugins/withSmartCapture.js",
+      "./plugins/withPortableNativeBuild"
     ]
   }
 }

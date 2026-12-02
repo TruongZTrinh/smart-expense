@@ -1,0 +1,9 @@
+# Native build portability — 2026-12-02
+
+Actual offline arm64 release compilation passed after relocation. Receipt: docs/builds/android-20261202-091031.json (1007.88 seconds). Both dependency-native code and the embedded JS bundle were compiled. Protected versioned APKs were not staged or overwritten. This is compilation, not installation, device notification/biometric testing, or a new feature release.
+
+The tracked Expo plugin registers its configuration before Expo/React root plugins evaluate subprojects. On Windows, it uses a short per-root/per-project CMake staging directory and CMAKE_OBJECT_PATH_MAX=240. The earlier 180 setting could not fit an object basename plus its hash and failed; the final setting passed. Default staging lives in .tpt-native at the project drive root, or set TPT_NATIVE_CACHE_ROOT to a short writable directory. The tracked configuration contains no user-specific absolute paths.
+
+Use JDK21 via JAVA_HOME and the Android SDK via ANDROID_HOME or ANDROID_SDK_ROOT. Install pinned dependencies with pnpm install --frozen-lockfile. From any cwd, run this repository's scripts/build-android-preview.py --offline (omit --offline if dependencies need fetching). It removes only the generated autolinking settings JSON, applies the idempotent plugin to an existing native project, limits workers/memory, and records an owned-process timeout/result. It never copies over a versioned artifact. If android/ is absent, generate it with expo prebuild --platform android --no-install. Do not use --clean against existing signing configuration.
+
+verify-portable-plugin.cjs passed stable reapplication, early registration and preservation checks. Authored native modules/config plugins remain tracked; generated build/cache folders stay ignored. Existing package/storage/signing identities are retained. Device and signing acceptance remain separate.

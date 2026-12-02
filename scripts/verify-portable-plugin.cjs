@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {configure} = require('../apps/mobile/plugins/withPortableNativeBuild.js');
+const current = fs.readFileSync(path.join(__dirname,'../apps/mobile/android/build.gradle'),'utf8');
+const result = configure(current);
+assert.equal(configure(result), result);
+assert.equal(result.split('// BEGIN TPT PORTABLE NATIVE BUILD').length, 2);
+assert(result.indexOf('// BEGIN TPT PORTABLE NATIVE BUILD') < result.indexOf('apply plugin:'));
+assert(result.includes('repositories'));
+assert.throws(()=>configure('no plugin declarations'), /Cannot locate/);
+assert.throws(()=>configure('// BEGIN TPT PORTABLE NATIVE BUILD'), /Incomplete/);
+console.log('Portable native plugin: stable reapplication, early registration, preserved project configuration.');
