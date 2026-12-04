@@ -1,3 +1,23 @@
+# Active resumed checkpoint - 2026-12-04
+
+Owner resumed Smart Expense after the explicit pause below. Continue only the four-priority-app scope. Smart Expense 0.3.0 source commit 5d1189c has 44 passing shared tests, all types/builds, 18 complete production browser cases and 12 responsive/theme axe states. The versioned web preview is staged; 275 file hashes and three actual packaged document/persistence browser journeys passed. Original owner README.md edit and old APKs are preserved.
+
+The final Android build is resumed offline with the bounded wrapper --low-memory (one worker, 1 GiB heap) because FIORA is active. Do not stop FIORA/shared ADB or interpret an older generated APK as the final build. No 0.3.0 versioned APK staged yet; native runtime/emulator acceptance remains pending. After the build, preserve the ARM64 candidate before optional x86_64 QA, then finish artifact receipts, validation/progress, root feature matrix and source-head records. Do not restart already-passed web/shared checks without a new change or unresolved concern. No public release, user-vault access or physical phone actions.
+
+---
+
+# Paused at owner request - 2026-12-04
+
+Owner requested closing all personal-app build/test processes and resuming another day. No further implementation or packaging should run until the owner resumes. Verified no personal-suite processes, File Hub/Content Hub/Account Hub/Smart Expense windows, dedicated emulators or listeners on 3100/5580/5582/58986/58987 remained. FIORA processes and shared ADB/Gradle used by FIORA were preserved.
+
+Smart Expense functional source committed: 5d1189c13f32b13fb3d57c6869c3e63c288cde60 (0.3.0 multi-document pipeline). 44 shared tests, strict types, production web build and all 18 browser cases passed. Twelve responsive/theme axe states passed. Web preview staged at SmartExpense/artifacts/web/smart-expense-web-0.3.0; 275 file hashes checked and three actual packaged PDF/persistence browser journeys passed. Receipts: SmartExpense/docs/web-0.3.0-artifact.json and documents-packaged-web-validation.json. These receipts, the new guarded emulator helper and a product-local APK packaging option remain uncommitted. Existing owner README.md edit is unchanged.
+
+Android: the first 0.3.0 ARM64 release build passed before the final OCR bitmap timeout fix. The final offline rebuild after that committed fix was interrupted before completion; docs/builds/android-20261204-092145.log ends around mergeDexRelease, and docs/documents-android-final.log has no success receipt. Do not infer that the final generated APK is current/complete. No versioned 0.3.0 APK has been staged. The old 0.2.0 APK remains protected. SmartExpenseDocsQA AVD was created under SmartExpense/.test-runtime/avd but never launched; no native/emulator runtime tests have been performed for this milestone.
+
+On owner resume: inspect processes/build outputs before restarting; finish the final ARM64 build, preserve its candidate before optional x86_64 emulator build, perform native fixture/render QA, then stage the new signed-by-existing-development-key APK with the guarded packager. Finish validation/progress docs and update the root 56-row current-feature matrix/source-heads/final-verification; those root records still describe the previous File Hub milestone. Do not report the four-app objective complete. No physical phone/user vault, FIORA files, remote push, publication or unrelated app work is authorized by this pause.
+
+---
+
 # Active document milestone - 2026-12-03
 
 Smart Expense 0.3.0 source implementation is active. Shared document classifier/parser registry, optional encrypted V1 document/item metadata, cross-document duplicate review, browser local text/scanned PDF import and Android PDFBox/PdfRenderer/ML Kit bridge are implemented. Camera/gallery/file/share entry paths and document correction forms are connected. Current shared suite: 44 passing synthetic tests; all three TypeScript projects passed. First production browser run proved local text/scanned PDF and offline processing; dark warning contrast and a test locator were fixed, full rerun pending. Native module compiled; standalone release is still building. No 0.3.0 artifact staged yet. Preserve pre-existing README.md edit and old APKs. Exact behavior/limits: DOCUMENT_PIPELINE_0.3.0.md; planned delivery instructions: RELEASE_0.3.0.md.

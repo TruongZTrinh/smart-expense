@@ -13,7 +13,9 @@ Updated 2026-12-04. Synthetic/local evidence only; no real financial files or ow
 
 ## Android / delivery checkpoint
 
-The first actual ARM64 0.3.0 release build passed, including DocumentReader and its ML Kit/PDFBox dependencies. Final release rebuild after the OCR timeout bitmap-ownership correction and manifest deduplication is pending at this checkpoint. Do not treat a JavaScript export or successful compile as native runtime verification. Versioned artifact receipts and emulator proof will record actual final delivery availability.
+The first actual ARM64 0.3.0 release build passed. After the OCR timeout bitmap-ownership correction and manifest deduplication, the next build was interrupted at the owner's pause request. That final source is now rebuilding offline with one worker and a bounded 1 GiB heap (scripts/build-android-preview.py --low-memory). Final APK staging/hash/signer checks remain pending until a successful build receipt exists. No native/emulator runtime test has been completed; the dedicated SmartExpenseDocsQA image is prepared but has never been launched. Do not infer native security or UI acceptance from compilation.
+
+The versioned static web preview has been staged at artifacts/web/smart-expense-web-0.3.0. All 275 packaged files matched the receipt hashes. Three browser journeys ran against that exact staged output: local text PDF/offline import, scanned PDF rendering/local OCR and encrypted document-item persistence/backup. All passed, recorded in documents-packaged-web-validation.json. The full 18-case source-production suite is separate evidence; the three packaged cases are reruns, not additional distinct feature cases. Node 22 is required by the included local preview server and is not bundled. No external publication.
 
 ## Acceptance boundaries
 

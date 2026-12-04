@@ -2,13 +2,14 @@
 from pathlib import Path
 import argparse,hashlib,json,os,shutil,subprocess,zipfile
 root=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument('platform',choices=['android','web']);args=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument('platform',choices=['android','web']);parser.add_argument('--apk',type=Path,help='Previously built product-local ARM64 candidate, kept while building emulator ABI');args=parser.parse_args()
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def save(p,data): p.write_text(json.dumps(data,indent=2)+'\n',encoding='utf-8')
 head=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
 if args.platform=='android':
  sdk=Path(os.environ.get('ANDROID_HOME','D:/Android/Sdk'))/'build-tools/36.0.0'
- source=root/'apps/mobile/android/app/build/outputs/apk/release/app-release.apk'
+ source=(args.apk.resolve() if args.apk else root/'apps/mobile/android/app/build/outputs/apk/release/app-release.apk')
+ assert source.resolve().is_relative_to(root.resolve()),'APK must stay inside this product'
  target=root/'artifacts/android/smart-expense-0.3.0-preview-arm64.apk'
  previous=root/'artifacts/android/smart-expense-0.2.0-preview-arm64.apk'
  expected='db7697c8957acdbf266980cd940702020a2ef8aa2e38f97647b93ad982944fb4'
