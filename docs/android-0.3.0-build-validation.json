@@ -1,0 +1,31 @@
+{
+  "architecture": "arm64-v8a",
+  "command": [
+    "cmd.exe",
+    "/d",
+    "/c",
+    "gradlew.bat",
+    ":app:assembleRelease",
+    "-PreactNativeArchitectures=arm64-v8a",
+    "-Porg.gradle.parallel=false",
+    "-Pkotlin.compiler.execution.strategy=in-process",
+    "-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=512m",
+    "--max-workers=1",
+    "--no-daemon",
+    "--no-configuration-cache",
+    "--offline"
+  ],
+  "exitCode": 0,
+  "seconds": 399.95,
+  "log": "docs\\builds\\android-20261204-123356.log",
+  "output": "apps/mobile/android/app/build/outputs/apk/release/app-release.apk",
+  "versionedArtifactsModified": false,
+  "date": "2026-12-04",
+  "candidateSha256": "f1b70bb749362782c7ee8c1bbb1414954c61b2b869ad944ed2c58510b31335c9",
+  "candidateBytes": 73610123,
+  "package": "com.smartexpense.app",
+  "version": "0.3.0",
+  "versionCode": 3,
+  "finalBitmapOwnershipFixIncluded": true,
+  "nativeRuntimeVerified": false
+}

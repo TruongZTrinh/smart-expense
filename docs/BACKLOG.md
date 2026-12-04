@@ -1,3 +1,9 @@
+# Current 0.3.0 document preview - 2026-12-04
+
+Local image/PDF ingestion, shared document classification/parsing, editable payable/item metadata and duplicate review are implemented. Standalone Android and static web previews staged. Evidence: 44 shared tests, 18 production browser cases, three packaged browser journeys; native x86_64 system-picker PDF/OCR and demo history flows passed. Physical ARM64 startup, Sharesheet/camera/gallery, native vault/biometrics, process-death recovery, real-document accuracy and secondary localization remain open. See [release](RELEASE_0.3.0.md) and [validation](VALIDATION_0.3.0.md). Historical checkpoints below remain unchanged.
+
+---
+
 # Smart Expense backlog
 
 ## Current 0.2.0 checkpoint — 2026-12-01

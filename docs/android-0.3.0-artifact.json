@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-04",
+  "version": "0.3.0",
+  "versionCode": 3,
+  "package": "com.smartexpense.app",
+  "abi": "arm64-v8a",
+  "schemaVersion": 1,
+  "artifact": "artifacts/android/smart-expense-0.3.0-preview-arm64.apk",
+  "sha256": "f1b70bb749362782c7ee8c1bbb1414954c61b2b869ad944ed2c58510b31335c9",
+  "bytes": 73610123,
+  "sourceCommit": "0ef832af8e35a006e064a930134ce75ccd9cbb43",
+  "certificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+  "sameSignerAsPrevious": true,
+  "previousArtifactSha256": "db7697c8957acdbf266980cd940702020a2ef8aa2e38f97647b93ad982944fb4",
+  "embeddedBundleBytes": 5117112,
+  "requiresMetro": false,
+  "sqlcipherMarker": true,
+  "signing": "Existing development certificate; no owner production signing",
+  "physicalDeviceVerified": false
+}

@@ -1,3 +1,9 @@
+# Current 0.3.0 document preview - 2026-12-04
+
+Local image/PDF ingestion, shared document classification/parsing, editable payable/item metadata and duplicate review are implemented. Standalone Android and static web previews staged. Evidence: 44 shared tests, 18 production browser cases, three packaged browser journeys; native x86_64 system-picker PDF/OCR and demo history flows passed. Physical ARM64 startup, Sharesheet/camera/gallery, native vault/biometrics, process-death recovery, real-document accuracy and secondary localization remain open. See [release](RELEASE_0.3.0.md) and [validation](VALIDATION_0.3.0.md). Historical checkpoints below remain unchanged.
+
+---
+
 # Working implementation status
 
 Current software milestone: [0.2.0 capture/review release](RELEASE_0.2.0.md), [verification](VALIDATION_0.2.0.md), and [progress](DEVELOPMENT_PROGRESS.md). This extends the existing implementation with synthetic-tested layout profiles and review/cancellation/privacy refinements. Physical acceptance remains deferred by owner; proceed with other ecosystem products after the independently usable preview.

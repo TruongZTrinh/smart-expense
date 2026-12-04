@@ -1,3 +1,15 @@
+# Smart Expense 0.3.0 preview delivery - 2026-12-04
+
+Independent previews are staged: artifacts/android/smart-expense-0.3.0-preview-arm64.apk and artifacts/web/smart-expense-web-0.3.0. Usage: RELEASE_0.3.0.md. APK identity/version/ARM64 payload, embedded bundle and unchanged development signer verified; old APK retained. Web: 275 file hashes verified, three actual packaged PDF/OCR/encrypted-persistence journeys passed. No external publication or FIORA changes.
+
+Evidence: 44 shared tests, three strict TypeScript projects, production web build, 18 complete production browser cases and 12 responsive/theme axe states passed. Final ARM64 release build passed. Separate x86_64 emulator build has identical JS and DEX payloads; actual system-picker PDF extraction, ML Kit image OCR, receipt review/save and history search passed using synthetic data in demo mode. Native light screenshots self-reviewed. This does not verify physical ARM64 startup, encrypted native vaults or biometrics.
+
+Remaining acceptance: Android Sharesheet, camera/gallery, native dark/TalkBack, provider/OEM lifecycle and process-death recovery, physical ARM64 startup/security and real-document accuracy. The emulator could not launch the ARM64 APK through translation; x86_64 QA is separate. One background-process death interrupted the first picker attempt; a retry passed. Dedicated emulator is stopped; restart deferred because host RAM was approximately 420 MiB free. No owner data accessed. All-four-app objective remains incomplete. Other app source/artifacts unchanged.
+
+Current records supersede historical checkpoints below. See VALIDATION_0.3.0.md and engineering/phase1/SmartExpense-documents-0.3.0-checkpoint.json.
+
+---
+
 # Active resumed checkpoint - 2026-12-04
 
 Owner resumed Smart Expense after the explicit pause below. Continue only the four-priority-app scope. Smart Expense 0.3.0 source commit 5d1189c has 44 passing shared tests, all types/builds, 18 complete production browser cases and 12 responsive/theme axe states. The versioned web preview is staged; 275 file hashes and three actual packaged document/persistence browser journeys passed. Original owner README.md edit and old APKs are preserved.
