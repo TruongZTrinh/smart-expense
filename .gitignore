@@ -28,3 +28,5 @@ apps/web/public/ocr/
 # Local native build evidence/cache (milestone receipts are tracked explicitly)
 docs/builds/
 **/__pycache__/
+
+apps/web/public/pdf/

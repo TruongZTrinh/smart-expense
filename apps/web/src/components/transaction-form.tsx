@@ -5,6 +5,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
   categorize,
+  documentKinds,
+  decodeItems,
+  encodeItems,
   duplicate,
   upsert,
   translator,
@@ -49,6 +52,17 @@ export function TransactionForm({
   const { ledger, commit } = useLedger();
   const l = ledger!;
   const tr = translator(l.settings.locale);
+  const initialDocument = existing?.document ?? draft?.document;
+  const [kind, setKind] = useState(initialDocument?.kind ?? "unknown");
+  const [items, setItems] = useState(encodeItems(initialDocument?.items ?? []));
+  const [subtotal, setSubtotal] = useState(
+    String(initialDocument?.subtotalMinor ?? ""),
+  );
+  const [tax, setTax] = useState(String(initialDocument?.taxMinor ?? ""));
+  const [discount, setDiscount] = useState(
+    String(initialDocument?.discountMinor ?? ""),
+  );
+  const [merchant, setMerchant] = useState(initialDocument?.merchant ?? "");
   const [error, setError] = useState("");
   const [duplicateConfirmed, setDuplicateConfirmed] = useState(false);
   const {
@@ -82,6 +96,18 @@ export function TransactionForm({
           const now = new Date().toISOString();
           const t: Transaction = {
             id: existing?.id ?? crypto.randomUUID(),
+            document: initialDocument
+              ? {
+                  ...initialDocument,
+                  kind,
+                  merchant,
+                  invoiceNumber: f.reference || undefined,
+                  subtotalMinor: subtotal !== "" ? Number(subtotal) : undefined,
+                  taxMinor: tax !== "" ? Number(tax) : undefined,
+                  discountMinor: discount !== "" ? Number(discount) : undefined,
+                  items: decodeItems(items),
+                }
+              : undefined,
             type: f.type,
             title: f.title,
             amountMinor: f.amount,
@@ -253,6 +279,76 @@ export function TransactionForm({
         {tr("note")}
         <textarea rows={2} {...register("note")} />
       </label>
+      {initialDocument && (
+        <fieldset className="full document-review">
+          <legend>Document details</legend>
+          <label>
+            Document type
+            <select
+              value={kind}
+              onChange={(e) => setKind(e.target.value as typeof kind)}
+            >
+              {documentKinds.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Merchant
+            <input
+              value={merchant}
+              maxLength={120}
+              onChange={(e) => setMerchant(e.target.value)}
+            />
+          </label>
+          <label>
+            Line items
+            <textarea
+              rows={5}
+              maxLength={24000}
+              value={items}
+              onChange={(e) => setItems(e.target.value)}
+              aria-describedby="item-format"
+            />
+          </label>
+          <p id="item-format" className="helper">
+            One item per line: name | quantity | unit VND | total VND. Items are
+            details of this transaction, never extra expenses.
+          </p>
+          <label>
+            Subtotal (VND)
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={subtotal}
+              onChange={(e) => setSubtotal(e.target.value)}
+            />
+          </label>
+          <label>
+            Tax (VND)
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={tax}
+              onChange={(e) => setTax(e.target.value)}
+            />
+          </label>
+          <label>
+            Discount (VND)
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={discount}
+              onChange={(e) => setDiscount(e.target.value)}
+            />
+          </label>
+        </fieldset>
+      )}
       <details className="capture-metadata full">
         <summary>Bank and reference</summary>
         <label>

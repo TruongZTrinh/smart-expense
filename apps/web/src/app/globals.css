@@ -2149,3 +2149,19 @@ td {
     scroll-behavior: auto !important;
   }
 }
+
+.document-review {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.capture-tabs {
+  flex-wrap: wrap;
+}
+
+:root[data-theme="dark"] .warning-text {
+  color: #f3c88b;
+}

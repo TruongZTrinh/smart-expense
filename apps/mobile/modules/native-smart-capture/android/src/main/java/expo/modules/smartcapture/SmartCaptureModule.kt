@@ -21,14 +21,21 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONArray
 
 class SmartCaptureModule : Module() {
-  private var sharedUri: String? = null
-  private fun imageFromIntent(intent: Intent?): String? {
-    if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("image/") != true) return null
+  private var sharedUris: List<String> = emptyList()
+  private val documentEpoch = java.util.concurrent.atomic.AtomicInteger()
+  private val documentExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+  private fun documentsFromIntent(intent: Intent?): List<String> {
+    if(intent == null) return emptyList()
+    if(intent.action !in listOf(Intent.ACTION_SEND,Intent.ACTION_SEND_MULTIPLE)) return emptyList()
+    if(intent?.type?.startsWith("image/") != true && intent?.type != "application/pdf") return emptyList()
     @Suppress("DEPRECATION")
-    return (intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? Uri)?.toString()
+    val uris=if(intent.action==Intent.ACTION_SEND_MULTIPLE) intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) ?: arrayListOf() else listOfNotNull(intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? Uri)
+    if(uris.size>10) return emptyList()
+    return uris.filter {it.scheme=="content"}.map {it.toString()}
   }
   override fun definition() = ModuleDefinition {
     Name("SmartCapture")
+    Events("onDocumentsShared")
     AsyncFunction("updateWidget") { amount:String? -> appContext.reactContext?.let { ExpenseWidget.update(it,amount) } }
     AsyncFunction("pickDate") { current: String, includeTime: Boolean, promise: Promise ->
       val activity=appContext.currentActivity ?: throw Exception("Activity unavailable")
@@ -45,26 +52,21 @@ class SmartCaptureModule : Module() {
         picker.setOnCancelListener { promise.resolve(current) };picker.show()
       }
     }
-    OnNewIntent { intent -> sharedUri = imageFromIntent(intent) }
-    AsyncFunction("consumeSharedImage") {
-      val uri = sharedUri ?: imageFromIntent(appContext.currentActivity?.intent)
-      sharedUri = null
+    OnNewIntent { intent -> sharedUris = documentsFromIntent(intent); sendEvent("onDocumentsShared",mapOf("available" to true)) }
+    AsyncFunction("consumeSharedDocuments") {
+      val uris = sharedUris.ifEmpty { documentsFromIntent(appContext.currentActivity?.intent) }
+      sharedUris = emptyList()
       appContext.currentActivity?.intent?.action = Intent.ACTION_MAIN
-      uri
+      uris
     }
-    AsyncFunction("recognize") { uri: String, promise: Promise ->
-      try {
-        val context = appContext.reactContext ?: throw Exception("Application unavailable")
-        val image = InputImage.fromFilePath(context, Uri.parse(uri))
-        val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        client.process(image).addOnSuccessListener { result ->
-          promise.resolve(result.text)
-          client.close()
-        }.addOnFailureListener { error ->
-          promise.reject("OCR_FAILED", "Could not read this image. Try a clearer screenshot.", error)
-          client.close()
-        }
-      } catch (e: Exception) { promise.reject("OCR_FAILED", "Could not open image", e) }
+    Function("cancelRecognition") { documentEpoch.incrementAndGet() }
+    AsyncFunction("readDocument") { uri: String, promise: Promise ->
+      val epoch=documentEpoch.get()
+      val context=appContext.reactContext ?: throw Exception("Application unavailable")
+      documentExecutor.execute {
+        try { promise.resolve(DocumentReader.read(context,uri) { documentEpoch.get()!=epoch }) }
+        catch(e:Exception) {promise.reject("DOCUMENT_FAILED","Could not read document. Use a clear image or unencrypted PDF (15 MB, 12 pages maximum).",null)}
+      }
     }
     Function("notificationAccess") {
       val context = appContext.reactContext ?: return@Function false

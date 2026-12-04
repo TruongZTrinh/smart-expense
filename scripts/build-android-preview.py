@@ -9,6 +9,7 @@ import argparse, json, os, shutil, subprocess, time
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--offline', action='store_true')
+parser.add_argument('--arch', choices=['arm64-v8a','x86_64'], default='arm64-v8a', help='Default is owner-preview ARM64; x86_64 is for isolated emulator QA.')
 parser.add_argument('--timeout', type=int, default=1200)
 args = parser.parse_args()
 android = root / 'apps/mobile/android'
@@ -28,7 +29,7 @@ if generated.exists():
 # Apply the same idempotent tracked config plugin to an existing generated project.
 apply = "const fs=require('node:fs'),p=require('node:path');const plugin=require('./apps/mobile/plugins/withPortableNativeBuild.js');const f=p.join('apps/mobile/android/build.gradle');fs.writeFileSync(f,plugin.configure(fs.readFileSync(f,'utf8')));"
 subprocess.run(['node','-e',apply],cwd=root,env=env,check=True)
-command = ['cmd.exe','/d','/c','gradlew.bat',':app:assembleRelease','-PreactNativeArchitectures=arm64-v8a','-Porg.gradle.parallel=false','-Pkotlin.compiler.execution.strategy=in-process','-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=768m','--max-workers=2','--no-daemon','--no-configuration-cache']
+command = ['cmd.exe','/d','/c','gradlew.bat',':app:assembleRelease',f'-PreactNativeArchitectures={args.arch}','-Porg.gradle.parallel=false','-Pkotlin.compiler.execution.strategy=in-process','-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=768m','--max-workers=2','--no-daemon','--no-configuration-cache']
 if args.offline: command.append('--offline')
 out=root/'docs/builds';out.mkdir(parents=True,exist_ok=True)
 stamp=time.strftime('%Y%m%d-%H%M%S');log=out/f'android-{stamp}.log'
@@ -39,6 +40,6 @@ with log.open('wb') as output:
     except subprocess.TimeoutExpired:
         subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         code=124
-receipt={'command':command,'exitCode':code,'seconds':round(time.time()-start,2),'log':str(log.relative_to(root)),'output':'apps/mobile/android/app/build/outputs/apk/release/app-release.apk','versionedArtifactsModified':False}
+receipt={'architecture':args.arch,'command':command,'exitCode':code,'seconds':round(time.time()-start,2),'log':str(log.relative_to(root)),'output':'apps/mobile/android/app/build/outputs/apk/release/app-release.apk','versionedArtifactsModified':False}
 (out/f'android-{stamp}.json').write_text(json.dumps(receipt,indent=2)+'\n')
 print(json.dumps(receipt));raise SystemExit(code)

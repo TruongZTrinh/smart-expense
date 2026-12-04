@@ -325,7 +325,9 @@ for (const width of [360, 768, 1440])
     });
     await page.goto("/#capture");
     await expect(
-      page.getByRole("heading", { name: "A screenshot is all it takes." }),
+      page.getByRole("heading", {
+        name: "One document. One reviewed transaction.",
+      }),
     ).toBeVisible();
     await expect
       .poll(() =>

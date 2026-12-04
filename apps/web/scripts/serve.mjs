@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
-const root = resolve("out");
+const root = resolve(process.env.SMART_EXPENSE_PREVIEW_ROOT || "out");
 const headers = {};
 try {
   for (const line of (await readFile(resolve(root, "_headers"), "utf8")).split(
@@ -13,6 +13,8 @@ try {
 } catch {}
 const types = {
   ".html": "text/html; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".bcmap": "application/octet-stream",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",

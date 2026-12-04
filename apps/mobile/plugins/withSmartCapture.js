@@ -2,7 +2,11 @@ const { withAndroidManifest } = require("expo/config-plugins");
 module.exports = function withSmartCapture(config) {
   return withAndroidManifest(config, (c) => {
     const app = c.modResults.manifest.application[0];
-    app.service = app.service || [];
+    app.service = (app.service || []).filter(
+      (service) =>
+        service.$["android:name"] !==
+        "expo.modules.smartcapture.BankNotificationService",
+    );
     app.service.push({
       $: {
         "android:name": "expo.modules.smartcapture.BankNotificationService",
@@ -27,11 +31,25 @@ module.exports = function withSmartCapture(config) {
     const activity = app.activity.find(
       (a) => a.$["android:name"] === ".MainActivity",
     );
-    activity["intent-filter"] = activity["intent-filter"] || [];
+    activity["intent-filter"] = (activity["intent-filter"] || []).filter(
+      (filter) =>
+        !filter.action?.some((action) =>
+          [
+            "android.intent.action.SEND",
+            "android.intent.action.SEND_MULTIPLE",
+          ].includes(action.$["android:name"]),
+        ),
+    );
     activity["intent-filter"].push({
-      action: [{ $: { "android:name": "android.intent.action.SEND" } }],
+      action: [
+        { $: { "android:name": "android.intent.action.SEND" } },
+        { $: { "android:name": "android.intent.action.SEND_MULTIPLE" } },
+      ],
       category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }],
-      data: [{ $: { "android:mimeType": "image/*" } }],
+      data: [
+        { $: { "android:mimeType": "image/*" } },
+        { $: { "android:mimeType": "application/pdf" } },
+      ],
     });
     return c;
   });

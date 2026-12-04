@@ -1,6 +1,8 @@
+import type { DocumentDetails } from "./documents";
 import { bankLayouts, genericBankLayout } from "./bank-layouts";
 export { bankLayouts } from "./bank-layouts";
 export interface CaptureDraft {
+  document?: DocumentDetails;
   title: string;
   amountMinor?: number;
   type: "income" | "expense" | "transfer";

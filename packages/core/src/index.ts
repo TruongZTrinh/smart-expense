@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { DocumentSchema, foldDocument } from "./documents";
+export * from "./documents";
 import { addMonths, addWeeks, addYears, format } from "date-fns";
 export * from "./parser";
 export * from "./crypto";
@@ -30,6 +32,7 @@ export const TransactionSchema = z
     title: z.string().trim().min(1).max(120),
     note: z.string().max(500).optional(),
     occurredAt: z.iso.datetime({ offset: true }),
+    document: DocumentSchema.optional(),
     source: z.enum([
       "manual",
       "screenshot",
@@ -307,15 +310,29 @@ export function duplicate(
     | "accountId"
     | "reference"
     | "provider"
+    | "document"
+    | "title"
   >,
   transactions: Transaction[],
 ) {
   return transactions.find(
     (t) =>
       !t.deletedAt &&
-      ((candidate.reference &&
-        t.reference === candidate.reference &&
-        t.provider === candidate.provider) ||
+      ((candidate.document?.textHash &&
+        t.document?.textHash === candidate.document.textHash) ||
+        (candidate.document &&
+          t.amountMinor === candidate.amountMinor &&
+          t.type === candidate.type &&
+          t.accountId === candidate.accountId &&
+          vietnamDate(t.occurredAt).slice(0, 10) ===
+            vietnamDate(candidate.occurredAt).slice(0, 10) &&
+          foldDocument(t.document?.merchant || t.title).trim() ===
+            foldDocument(
+              candidate.document.merchant || candidate.title,
+            ).trim()) ||
+        (candidate.reference &&
+          t.reference === candidate.reference &&
+          t.provider === candidate.provider) ||
         (t.amountMinor === candidate.amountMinor &&
           t.type === candidate.type &&
           t.accountId === candidate.accountId &&

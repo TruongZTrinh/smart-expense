@@ -36,13 +36,11 @@ test("V1 backup metadata survives editing without truncation", async ({
   await dialog
     .getByLabel("Backup passphrase")
     .fill("synthetic backup passphrase");
-  await dialog
-    .getByLabel("Backup file")
-    .setInputFiles({
-      name: "synthetic-v1.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(envelope)),
-    });
+  await dialog.getByLabel("Backup file").setInputFiles({
+    name: "synthetic-v1.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(envelope)),
+  });
   page.once("dialog", (d) => d.accept());
   await dialog
     .getByRole("button", { name: "Restore backup", exact: true })
@@ -152,7 +150,7 @@ test("bounded OCR batches can be cancelled before recognition without saving", a
     "Recognition cancelled",
   );
   await expect(
-    page.getByRole("button", { name: "Choose screenshots", exact: true }),
+    page.getByRole("button", { name: "Choose documents", exact: true }),
   ).toBeEnabled();
   await expect(
     page.getByRole("button", { name: "Review draft", exact: true }),
@@ -195,7 +193,7 @@ test("capture review renders at phone tablet desktop sizes in both themes", asyn
         .analyze();
       reports.push({ theme, width, violations: report.violations });
       await page.screenshot({
-        path: `../../docs/screenshots/capture-020-${theme}-${width}.png`,
+        path: `../../docs/screenshots/capture-030-${theme}-${width}.png`,
       });
     }
     await page
@@ -203,7 +201,7 @@ test("capture review renders at phone tablet desktop sizes in both themes", asyn
       .click();
   }
   writeFileSync(
-    "../../docs/design/capture-020-accessibility.json",
+    "../../docs/design/capture-030-accessibility.json",
     JSON.stringify(reports, null, 2),
   );
   expect(reports.flatMap((r) => r.violations)).toEqual([]);

@@ -50,6 +50,10 @@ import {
   upsert,
   parseText,
   parseBankText,
+  parseDocument,
+  documentKinds,
+  decodeItems,
+  encodeItems,
   processRecurring,
   moneyText,
   translator,
@@ -121,6 +125,8 @@ export function ExpenseApp() {
     setLedger(valid);
   }
   const locked = useRef(false);
+  const recognitionEpoch = useRef(0);
+  const recognitionBusy = useRef(false);
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
     const sub = AccessibilityInfo.addEventListener(
@@ -145,6 +151,8 @@ export function ExpenseApp() {
   async function lock() {
     if (locked.current) return;
     locked.current = true;
+    recognitionEpoch.current++;
+    CaptureNative?.cancelRecognition();
     setEditor(null);
     setExisting(undefined);
     setDraft(undefined);
@@ -194,14 +202,17 @@ export function ExpenseApp() {
       setBusy(false);
     }
   }
+  useEffect(() => {
+    const sub = CaptureNative?.addListener("onDocumentsShared", () => {
+      if (lRef.current) void receiveShared();
+    });
+    return () => sub?.remove();
+  }, []);
   async function receiveShared() {
-    if (!CaptureNative) return;
+    if (!CaptureNative || recognitionBusy.current) return;
     try {
-      const uri = await CaptureNative.consumeSharedImage();
-      if (uri) {
-        setTab("scan");
-        await recognize(uri);
-      }
+      const uris = await CaptureNative.consumeSharedDocuments();
+      if (uris.length) await recognizeDocuments(uris);
     } catch (e) {
       showError(e);
     }
@@ -209,37 +220,53 @@ export function ExpenseApp() {
   useEffect(() => {
     if (ledger) void receiveShared();
   }, [Boolean(ledger)]);
-  async function recognize(uri: string) {
+  async function recognizeDocuments(uris: string[]) {
     if (!CaptureNative)
-      throw Error("Native OCR is available on Android development builds.");
-    setBusy(true);
-    let temporary: string | undefined;
-    try {
-      const image = await ImageManipulator.manipulateAsync(
-        uri,
-        [{ resize: { width: 1600 } }],
-        { compress: 1, format: ImageManipulator.SaveFormat.PNG },
+      throw Error(
+        "Document recognition requires an Android development build.",
       );
-      temporary = image.uri;
-      const text = await CaptureNative.recognize(image.uri);
-      const candidate = parseBankText(text);
-      setDrafts((prev) => [...prev, candidate]);
-      setTab("scan");
+    if (recognitionBusy.current) return;
+    if (uris.length > 10) throw Error("Choose at most 10 documents");
+    recognitionBusy.current = true;
+    setBusy(true);
+    setTab("scan");
+    const epoch = ++recognitionEpoch.current;
+    try {
+      for (const uri of uris) {
+        if (epoch !== recognitionEpoch.current) break;
+        const text = await CaptureNative.readDocument(uri);
+        if (epoch !== recognitionEpoch.current || !lRef.current) break;
+        const candidate = parseDocument(text);
+        setDrafts((prev) => [...prev, candidate]);
+      }
     } catch (e) {
-      showError(e);
+      if (epoch === recognitionEpoch.current) showError(e);
     } finally {
-      if (temporary)
-        await FileSystem.deleteAsync(temporary, { idempotent: true });
+      recognitionBusy.current = false;
       setBusy(false);
     }
   }
-  async function pickImage(camera = false) {
+  async function pickDocuments() {
     try {
-      const permission = camera
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted)
-        throw Error("Allow image access in device settings, then try again.");
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["application/pdf", "image/*"],
+        multiple: true,
+        copyToCacheDirectory: false,
+      });
+      if (!result.canceled)
+        await recognizeDocuments(result.assets.map((a) => a.uri));
+    } catch (e) {
+      showError(e);
+    }
+  }
+  async function pickImage(camera = false) {
+    const owned: string[] = [];
+    try {
+      if (
+        camera &&
+        !(await ImagePicker.requestCameraPermissionsAsync()).granted
+      )
+        throw Error("Allow camera access in device settings.");
       const result = camera
         ? await ImagePicker.launchCameraAsync({ quality: 1 })
         : await ImagePicker.launchImageLibraryAsync({
@@ -248,10 +275,21 @@ export function ExpenseApp() {
             selectionLimit: 10,
             quality: 1,
           });
-      if (!result.canceled)
-        for (const asset of result.assets) await recognize(asset.uri);
+      if (!result.canceled) {
+        // Only delete picker-created copies inside this app's cache; never delete provider originals.
+        for (const a of result.assets)
+          if (
+            FileSystem.cacheDirectory &&
+            a.uri.startsWith(FileSystem.cacheDirectory)
+          )
+            owned.push(a.uri);
+        await recognizeDocuments(result.assets.map((a) => a.uri));
+      }
     } catch (e) {
       showError(e);
+    } finally {
+      for (const uri of owned)
+        await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
     }
   }
   function edit(t?: Transaction, d?: CaptureDraft) {
@@ -575,10 +613,14 @@ export function ExpenseApp() {
                 style={[s.card, { alignItems: "center", paddingVertical: 35 }]}
               >
                 <ScanLine size={55} color={palette.accent} />
-                <Text style={s.cardTitle}>A screenshot is all it takes.</Text>
+                <Text style={s.cardTitle}>
+                  One document. One reviewed transaction.
+                </Text>
                 <Text style={[s.helper, { textAlign: "center" }]}>
-                  Choose up to 10 screenshots, or share an image from another
-                  Android app. Recognition stays on your device.
+                  Choose up to 10 documents, or share images/PDFs from another
+                  Android app. Up to 15 MB/file, 12 PDF pages. Each PDF creates
+                  one draft; check that its pages belong to one transaction.
+                  Recognition stays on your device.
                 </Text>
                 <Action
                   title="Choose screenshots"
@@ -594,8 +636,28 @@ export function ExpenseApp() {
                   s={s}
                 />
               </View>
+              <Action
+                title="Import PDF or image files"
+                onPress={() => void pickDocuments()}
+                disabled={busy}
+                s={s}
+              />
+              {busy && (
+                <Action
+                  title="Cancel recognition"
+                  secondary
+                  onPress={() => {
+                    recognitionEpoch.current++;
+                    CaptureNative?.cancelRecognition();
+                    setMessage(
+                      "Recognition cancelled; completed drafts remain.",
+                    );
+                  }}
+                  s={s}
+                />
+              )}
               <View style={s.card}>
-                <Text style={s.cardTitle}>Quick text or bank message</Text>
+                <Text style={s.cardTitle}>Quick text or document</Text>
                 <TextInput
                   multiline
                   style={[s.input, { minHeight: 110 }]}
@@ -618,11 +680,11 @@ export function ExpenseApp() {
                   s={s}
                 />
                 <Action
-                  title="Parse bank message"
+                  title="Parse document text"
                   secondary
                   onPress={() => {
                     try {
-                      setDrafts([...drafts, parseBankText(captureText)]);
+                      setDrafts([...drafts, parseDocument(captureText)]);
                       setCaptureText("");
                     } catch (e) {
                       showError(e);
@@ -1433,6 +1495,25 @@ function EditorForm({
   onSave: (l: Ledger) => Promise<void>;
   onDone: () => void;
 }) {
+  const initialDocument = t?.document ?? d?.document;
+  const [documentKind, setDocumentKind] = useState(
+    initialDocument?.kind ?? "unknown",
+  );
+  const [documentMerchant, setDocumentMerchant] = useState(
+    initialDocument?.merchant ?? "",
+  );
+  const [documentSubtotal, setDocumentSubtotal] = useState(
+    String(initialDocument?.subtotalMinor ?? ""),
+  );
+  const [documentTax, setDocumentTax] = useState(
+    String(initialDocument?.taxMinor ?? ""),
+  );
+  const [documentDiscount, setDocumentDiscount] = useState(
+    String(initialDocument?.discountMinor ?? ""),
+  );
+  const [documentItems, setDocumentItems] = useState(
+    encodeItems(initialDocument?.items ?? []),
+  );
   const [title, setTitle] = useState(
       kind === "account" ? (a?.name ?? "") : (t?.title ?? d?.title ?? ""),
     ),
@@ -1524,6 +1605,24 @@ function EditorForm({
         const now = new Date().toISOString();
         const value: Transaction = {
           id: t?.id ?? id(),
+          document: initialDocument
+            ? {
+                ...initialDocument,
+                kind: documentKind,
+                merchant: documentMerchant,
+                invoiceNumber: reference || undefined,
+                subtotalMinor:
+                  documentSubtotal !== ""
+                    ? Number(documentSubtotal)
+                    : undefined,
+                taxMinor: documentTax !== "" ? Number(documentTax) : undefined,
+                discountMinor:
+                  documentDiscount !== ""
+                    ? Number(documentDiscount)
+                    : undefined,
+                items: decodeItems(documentItems),
+              }
+            : undefined,
           title,
           type,
           amountMinor: Number(amount),
@@ -1840,6 +1939,62 @@ function EditorForm({
             />
           )}
         </>
+      )}
+      {kind === "transaction" && initialDocument && (
+        <View style={s.card}>
+          <Text style={s.cardTitle}>Document details</Text>
+          <Choice
+            options={[...documentKinds]}
+            value={documentKind}
+            onChange={(v) => setDocumentKind(v as typeof documentKind)}
+            s={s}
+          />
+          <Text style={s.label}>Merchant</Text>
+          <TextInput
+            accessibilityLabel="Merchant"
+            style={s.input}
+            value={documentMerchant}
+            maxLength={120}
+            onChangeText={setDocumentMerchant}
+          />
+          <Text style={s.label}>Subtotal (VND)</Text>
+          <TextInput
+            accessibilityLabel="Subtotal (VND)"
+            keyboardType="numeric"
+            style={s.input}
+            value={documentSubtotal}
+            onChangeText={setDocumentSubtotal}
+          />
+          <Text style={s.label}>Tax (VND)</Text>
+          <TextInput
+            accessibilityLabel="Tax (VND)"
+            keyboardType="numeric"
+            style={s.input}
+            value={documentTax}
+            onChangeText={setDocumentTax}
+          />
+          <Text style={s.label}>Discount (VND)</Text>
+          <TextInput
+            accessibilityLabel="Discount (VND)"
+            keyboardType="numeric"
+            style={s.input}
+            value={documentDiscount}
+            onChangeText={setDocumentDiscount}
+          />
+          <Text style={s.label}>Line items</Text>
+          <TextInput
+            accessibilityLabel="Line items"
+            style={[s.input, { minHeight: 100 }]}
+            multiline
+            maxLength={24000}
+            value={documentItems}
+            onChangeText={setDocumentItems}
+          />
+          <Text style={s.helper}>
+            One item per line: name | quantity | unit VND | total VND. Included
+            in this transaction, never extra expenses.
+          </Text>
+        </View>
       )}
       {error.startsWith("Possible duplicate") && (
         <Action

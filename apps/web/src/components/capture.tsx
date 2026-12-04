@@ -11,10 +11,12 @@ import {
 } from "lucide-react";
 import {
   parseBankText,
+  parseDocument,
   parseText,
   moneyText,
   type CaptureDraft,
 } from "@expense/core";
+import { readPdf } from "../lib/documents";
 export function Capture({
   onDraft,
 }: {
@@ -55,14 +57,20 @@ export function Capture({
     setError("");
     if (
       files.length > 10 ||
+      drafts.length + files.length > 100 ||
       Array.from(files).some(
         (f) =>
-          !["image/png", "image/jpeg", "image/webp"].includes(f.type) ||
-          f.size > 15000000,
-      )
+          ![
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "application/pdf",
+          ].includes(f.type) || f.size > 15000000,
+      ) ||
+      Array.from(files).reduce((sum, f) => sum + f.size, 0) > 50000000
     ) {
       setError(
-        "Choose up to 10 PNG, JPG or WebP images smaller than 15 MB each.",
+        "Choose up to 10 PNG, JPG, WebP or PDF files; 15 MB each, 50 MB total, 12 PDF pages, 100 queued drafts.",
       );
       if (input.current) input.current.value = "";
       return;
@@ -94,6 +102,17 @@ export function Capture({
         const canvas = document.createElement("canvas");
         let bitmap: ImageBitmap | undefined;
         try {
+          if (file.type === "application/pdf") {
+            const draft = await readPdf(
+              file,
+              abort.signal,
+              async (canvas) => (await worker!.recognize(canvas)).data.text,
+              setProgress,
+            );
+            if (!abort.signal.aborted && generation.current === current)
+              setDrafts((prev) => [...prev, draft]);
+            continue;
+          }
           bitmap = await createImageBitmap(file);
           if (bitmap.width * bitmap.height > 40000000)
             throw Error("Image exceeds the local pixel limit");
@@ -121,7 +140,7 @@ export function Capture({
               cancelled,
             ]);
             if (!abort.signal.aborted && generation.current === current) {
-              const draft = parseBankText(data.text);
+              const draft = parseDocument(data.text);
               setDrafts((prev) => [...prev, draft]);
             }
           } finally {
@@ -137,12 +156,12 @@ export function Capture({
       }
       if (failed.length && current === generation.current)
         setError(
-          `Could not read image(s) ${failed.join(", ")}. Try clearer images without authentication content. Completed drafts remain available.`,
+          `Could not read file(s) ${failed.join(", ")}. Try clearer images without authentication content. Completed drafts remain available.`,
         );
     } catch {
       if (current === generation.current)
         setError(
-          "Local recognition failed. Retry a clearer image or use Bank text.",
+          "Local recognition failed. Retry a clearer document or paste Document text.",
         );
     } finally {
       await worker?.terminate().catch(() => {});
@@ -166,6 +185,13 @@ export function Capture({
             Screenshot
           </button>
           <button
+            className={tab === "document" ? "selected" : ""}
+            onClick={() => setTab("document")}
+          >
+            <FileText size={18} aria-hidden />
+            Document text
+          </button>
+          <button
             className={tab === "text" ? "selected" : ""}
             onClick={() => setTab("text")}
           >
@@ -186,9 +212,9 @@ export function Capture({
               <span className="scan-illustration">
                 <ScanLine size={48} strokeWidth={1.4} aria-hidden />
               </span>
-              <h2>A screenshot is all it takes.</h2>
+              <h2>One document. One reviewed transaction.</h2>
               <p>
-                Choose a banking screenshot or receipt.
+                Import a bank screenshot, receipt, bill or PDF.
                 <br />
                 We’ll read it right here on your device.
               </p>
@@ -202,12 +228,12 @@ export function Capture({
                 ) : (
                   <ImagePlus size={18} aria-hidden />
                 )}
-                {busy ? "Reading screenshot…" : "Choose screenshots"}
+                {busy ? "Reading document…" : "Choose documents"}
               </button>
               <input
                 ref={input}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,application/pdf"
                 multiple
                 hidden
                 onChange={(e) => void scan(e.target.files)}
@@ -225,7 +251,7 @@ export function Capture({
               {progress && <p role="status">{progress}</p>}
             </div>
             <div className="capture-banks">
-              <strong>Built for your everyday banking</strong>
+              <strong>Banking and everyday documents</strong>
               <span>MB Bank</span>
               <span>Vietcombank</span>
               <span>Techcombank</span>
@@ -243,11 +269,17 @@ export function Capture({
               e.preventDefault();
               setError("");
               try {
-                setDrafts(
-                  tab === "bank"
-                    ? [{ ...parseBankText(text), source: "text" as const }]
-                    : parseText(text),
-                );
+                const created =
+                  tab === "document"
+                    ? [parseDocument(text)]
+                    : tab === "bank"
+                      ? [{ ...parseBankText(text), source: "text" as const }]
+                      : parseText(text);
+                if (drafts.length + created.length > 100)
+                  throw Error(
+                    "Review or discard queued drafts before adding more (100 maximum).",
+                  );
+                setDrafts((previous) => [...previous, ...created]);
                 setText("");
               } catch (e) {
                 setError(
@@ -259,11 +291,13 @@ export function Capture({
             <label>
               {tab === "text"
                 ? "What did you spend?"
-                : "Paste a transaction message"}
+                : tab === "document"
+                  ? "Paste document text"
+                  : "Paste a transaction message"}
               <textarea
                 rows={6}
                 required
-                maxLength={10000}
+                maxLength={128000}
                 placeholder={
                   tab === "text"
                     ? "Ăn sáng 35k, cà phê 25k, đổ xăng 50k…"
@@ -290,7 +324,7 @@ export function Capture({
           <ShieldCheck size={23} aria-hidden />
         </span>
         <h2>
-          Your screenshots
+          Your documents
           <br />
           stay yours.
         </h2>
@@ -299,7 +333,7 @@ export function Capture({
           saved or uploaded.
         </p>
         <ol className="capture-steps">
-          <li>Choose your screenshot</li>
+          <li>Choose your document</li>
           <li>Review the extracted details</li>
           <li>Save a confirmed transaction</li>
         </ol>

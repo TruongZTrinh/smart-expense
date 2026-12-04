@@ -8,10 +8,15 @@ export interface NativeCandidate {
   type: "income" | "expense";
 }
 interface NativeCapture {
+  addListener(
+    event: "onDocumentsShared",
+    listener: () => void,
+  ): { remove(): void };
   updateWidget(amount: string | null): Promise<void>;
   pickDate(current: string, includeTime: boolean): Promise<string>;
-  recognize(uri: string): Promise<string>;
-  consumeSharedImage(): Promise<string | null>;
+  consumeSharedDocuments(): Promise<string[]>;
+  readDocument(uri: string): Promise<string>;
+  cancelRecognition(): void;
   pendingNotifications(): Promise<NativeCandidate[]>;
   clearNotifications(): Promise<void>;
   notificationAccess(): boolean;
