@@ -107,7 +107,40 @@ export function parseBankText(text: string): CaptureDraft {
     warnings.push(
       "This transaction may have failed. Do not save without checking.",
     );
-  const amountFields = fields(layout.amount);
+  // MB success cards place an unlabelled amount directly below the heading.
+  // Keep this local to the card; never select an arbitrary account/balance row.
+  const mbCardAmounts: string[] = [];
+  const mbCardDates: string[] = [];
+  if (layout.provider === "MB Bank") {
+    for (let i = 0; i < lines.length; i++) {
+      if (!/^chuyen tien thanh cong[.!]?$/.test(plain(lines[i]))) continue;
+      const candidate = lines[i + 1] ?? "";
+      const unit = /^(?:vnd|vn\u0111|\u20ab)$/i.test(lines[i + 2] ?? "");
+      const completeMoney =
+        /^[-+]?\s*\d[\d., \u00a0]*\s*(?:vnd|vn\u0111|\u20ab)$/i.test(candidate);
+      if (
+        completeMoney ||
+        (unit && /^[-+]?\s*\d[\d., \u00a0]*$/.test(candidate))
+      ) {
+        mbCardAmounts.push(candidate);
+        const afterAmount = i + (completeMoney ? 2 : 3);
+        // A full calendar date is required. A status-bar clock is never enough.
+        const date = lines[afterAmount] ?? "";
+        if (
+          /^\d{2}:\d{2}(?::\d{2})?\s*[-\u2013\u2014]\s*\d{2}[/-]\d{2}[/-]\d{4}$/.test(
+            date,
+          )
+        )
+          mbCardDates.push(
+            date.replace(
+              /\s*[-\u2013\u2014]\s*(?=\d{2}[/-]\d{2}[/-]\d{4}$)/,
+              " ",
+            ),
+          );
+      }
+    }
+  }
+  const amountFields = [...fields(layout.amount), ...mbCardAmounts];
   function wholeVnd(value: string): number | undefined {
     const raw = value
       .replace(/(?:VND|VNĐ|đ|₫)/gi, "")
@@ -138,7 +171,7 @@ export function parseBankText(text: string): CaptureDraft {
     warnings.push("Amount is uncertain; choose it from the screenshot");
   let occurredAt: string | undefined;
   const timestamps: string[] = [];
-  for (const raw of fields(layout.date, true)) {
+  for (const raw of [...fields(layout.date, true), ...mbCardDates]) {
     const forward = raw.match(
       /^(\d{2})[/-](\d{2})[/-](\d{4})[\s,]+(\d{2}):(\d{2})(?::(\d{2}))?/,
     );

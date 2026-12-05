@@ -9,7 +9,7 @@ import argparse, json, os, shutil, subprocess, time
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--offline', action='store_true')
-parser.add_argument('--arch', choices=['arm64-v8a','x86_64'], default='arm64-v8a', help='Default is owner-preview ARM64; x86_64 is for isolated emulator QA.')
+parser.add_argument('--arch', choices=['arm64-v8a','x86_64','arm64-v8a,x86_64'], default='arm64-v8a', help='Default is owner-preview ARM64; x86_64 is for isolated emulator QA.')
 parser.add_argument('--timeout', type=int, default=1200)
 parser.add_argument('--low-memory', action='store_true', help='Use one Gradle worker and a bounded 1 GiB heap while other projects are active.')
 args = parser.parse_args()

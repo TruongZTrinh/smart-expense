@@ -51,6 +51,11 @@ export function documentMoney(raw: string): number | undefined {
 export function classifyDocument(text: string): DocumentKind {
   const n = foldDocument(text);
   if (
+    /(?:^|\n)\s*(?:mb|mb bank)\s*(?:\n|$)/.test(n) &&
+    /(?:^|\n)\s*chuyen tien thanh cong[.!]?\s*(?:\n|$)/.test(n)
+  )
+    return "bank";
+  if (
     /hoa don dien tu|electronic invoice|vat invoice|hoa don gia tri gia tang/.test(
       n,
     )

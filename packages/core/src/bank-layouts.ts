@@ -39,7 +39,7 @@ export const bankLayouts: readonly BankLayout[] = [
     ...common,
     id: "mb-labels-v1",
     provider: "MB Bank",
-    detect: /\bmb\s?bank\b|ngan hang quan doi/,
+    detect: /\bmb\s?bank\b|ngan hang quan doi|(?:^|\n)\s*mb\s*(?:\n|$)/,
     amount: [...common.amount, "so tien chuyen khoan"],
   },
   {

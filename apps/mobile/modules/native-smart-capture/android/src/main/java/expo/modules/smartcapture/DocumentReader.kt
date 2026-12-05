@@ -5,6 +5,10 @@ import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.pdf.PdfRenderer
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -75,7 +79,28 @@ object DocumentReader {
         var sample=1
         while(maxOf(bounds.outWidth,bounds.outHeight)/sample>2200) sample*=2
         val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply {inSampleSize=sample}) ?: error("Unsupported image")
-        return recognize(bitmap).also {require(it.length<=128000)}
+        // ML Kit can miss coloured amount text on a dark card. Try a bounded
+        // inverted-luminance pass only when the first pass has no VND amount.
+        // Keep both readings so conflicting evidence still requires review.
+        try {
+          val primary = recognize(bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: error("Could not prepare image"))
+          val hasMoney = Regex("""\d[\d., \u00a0]*\s*(?:VND|VN\u0110|\u20ab)""", RegexOption.IGNORE_CASE).containsMatchIn(primary)
+          if (hasMoney) return primary.also { require(it.length <= 128000) }
+          check()
+          val contrast = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+          val paint = Paint().apply {
+            colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+              -0.299f, -0.587f, -0.114f, 0f, 255f,
+              -0.299f, -0.587f, -0.114f, 0f, 255f,
+              -0.299f, -0.587f, -0.114f, 0f, 255f,
+              0f, 0f, 0f, 1f, 0f
+            )))
+          }
+          try { Canvas(contrast).drawBitmap(bitmap, 0f, 0f, paint) }
+          catch (e: Exception) { contrast.recycle(); throw e }
+          val alternate = try { recognize(contrast) } catch (e: Exception) { check(); "" }
+          return (primary + "\nLocal contrast reading\n" + alternate).also { require(it.length <= 128000) }
+        } finally { bitmap.recycle() }
       } finally {client.close()}
     } finally {bytes.fill(0)}
   }
