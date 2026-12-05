@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-05",
+  "version": "0.3.1",
+  "versionCode": 4,
+  "package": "com.smartexpense.app",
+  "abi": "arm64-v8a",
+  "artifact": "artifacts/android/smart-expense-0.3.1-preview-arm64.apk",
+  "sha256": "d916188360674a04e50a36298560c679361b9a6923e2ec252c195dad27cf770f",
+  "bytes": 73626455,
+  "sourceCommit": "83dc7c7571d570529ce29e2c31b05d1f9052c244",
+  "sameSignerAs030": true,
+  "certificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+  "old030Sha256": "f1b70bb749362782c7ee8c1bbb1414954c61b2b869ad944ed2c58510b31335c9",
+  "bankNotificationCaptureAvailable": false,
+  "overlayAndBroadStoragePermissions": false,
+  "embeddedBundleBytes": 5117256,
+  "signatureVerified": true,
+  "alignment16KiBVerified": true,
+  "physicalInstallVerified": false,
+  "playProtectAcceptanceVerified": false,
+  "deviceReport": "Owner reported SmartExpense 0.3.0 failed to install on OPPO / Android13; three other apps install. Sensitive permission warning recalled, exact text unavailable.",
+  "requiresMetro": false
+}

@@ -1,3 +1,9 @@
+# Android install compatibility patch - 2026-12-05
+
+SmartExpense Android 0.3.1 (code 4) staged after owner-reported OPPO/Android13 installation failure and recalled sensitive-permission warning. Exact installer cause unconfirmed. Removed registered bank notification listener and unused overlay/broad-storage permissions; settings explain automatic bank notification capture is unavailable. Manual/image/PDF/OCR paths retained. Final build, signature/signer, compiled permission manifest, ZIP alignment and delivery copy hash passed. Owner installation/Play Protect acceptance still pending. Previous APKs and owner README preserved; no FIORA edits. Web/shared stay 0.3.0; other app code unchanged. See RELEASE_0.3.1.md and VALIDATION_0.3.1.md. New APK in Delivery/Android-Previews-2026-12-04/smart-expense-0.3.1-preview-arm64.apk.
+
+---
+
 # Smart Expense 0.3.0 preview delivery - 2026-12-04
 
 Independent previews are staged: artifacts/android/smart-expense-0.3.0-preview-arm64.apk and artifacts/web/smart-expense-web-0.3.0. Usage: RELEASE_0.3.0.md. APK identity/version/ARM64 payload, embedded bundle and unchanged development signer verified; old APK retained. Web: 275 file hashes verified, three actual packaged PDF/OCR/encrypted-persistence journeys passed. No external publication or FIORA changes.
