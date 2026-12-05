@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-05",
+  "status": "Pre-final UI candidate passed flows; final polish rebuild pending",
+  "candidateSha256": "4db451f6fab41cf968ba5b0977fc76f3672bad222618203564ef2bf9b7bc7180",
+  "emulator": "SmartExpenseDocsQA Android15 API35 x86_64 16KiB",
+  "realOwnerVaultUsed": false,
+  "tests": {
+    "welcomeDemoNavigation": true,
+    "blueMbImageFilePickerOcrAmount246810": true,
+    "blueMbDateTime20261205T1625": true,
+    "accountChangedToEverydayCash": true,
+    "referenceCorrection": true,
+    "saveOcrDraftAndHistorySearch": true,
+    "darkThemeSwitch": true,
+    "quickTextMissingAmountState": true,
+    "manualAmount345000Correction": true,
+    "incomeTypeSavedAndHistoryFound": true,
+    "expenseFilterHidesIncomeAndIncomeFilterRestores": true,
+    "homeReportsWalletsNavigation": true,
+    "scan360Dp130PercentFontRendered": true
+  },
+  "screenshotReview": "Self-review; no independent certification",
+  "initialRuntimeFailure": "One initial app SIGSEGV in Android ART JIT compiler (libart.so ResolveMethod). The system_server also crashed during emulator boot. App was restarted and subsequent flows ran in the same process; cause not proven and physical ARM64 stability not verified. No JavaScript/Java exception observed in checked logs.",
+  "processDeathRecoveryVerified": false,
+  "nativeVaultBiometricSecurityVerified": false,
+  "contrastRetryBranchIndependentlyAsserted": false,
+  "ownerOriginalImageRecognitionVerified": false
+}

@@ -468,7 +468,12 @@ export function ExpenseApp() {
         </Text>
       )}
       {message !== "" && (
-        <Pressable onPress={() => setMessage("")} style={s.status}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Dismiss message: ${message}`}
+          onPress={() => setMessage("")}
+          style={s.status}
+        >
           <Text style={s.body}>{message}</Text>
         </Pressable>
       )}
@@ -502,7 +507,11 @@ export function ExpenseApp() {
             <SlidersHorizontal size={18} color={palette.accent} />
             <Text style={[s.link, s.grow]}>Filters</Text>
             <Text style={s.meta}>
-              {filter === "all" ? "All types" : filter}
+              {accountFilter !== "all" || categoryFilter !== "all"
+                ? "Filters active"
+                : filter === "all"
+                  ? "All types"
+                  : filter}
             </Text>
             <ChevronDown size={18} color={palette.muted} />
           </Pressable>
@@ -1223,7 +1232,9 @@ export function ExpenseApp() {
               {editor === "transaction"
                 ? existing
                   ? "Edit transaction"
-                  : tr("review")
+                  : draft
+                    ? "Review draft"
+                    : "New transaction"
                 : editor === "backup"
                   ? "Encrypted backup"
                   : editor === "restore"
@@ -1323,7 +1334,7 @@ function NativeSelect({
     <View style={{ flex: 1, minWidth: 0 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label} filter: ${options.find((o) => o.id === value)?.name ?? "All"}`}
+        accessibilityLabel={`${label}: ${options.find((o) => o.id === value)?.name ?? "All"}`}
         onPress={() => setOpen(true)}
         style={[s.input, { justifyContent: "center" }]}
       >
@@ -1752,7 +1763,9 @@ function EditorForm({
           <Text style={s.label}>Before you save</Text>
           {d.warnings.map((w, i) => (
             <Text key={i} style={s.warning}>
-              {w}
+              {w === "Enter the amount before saving" && Number(amount) > 0
+                ? "Confirm the amount you entered."
+                : w}
             </Text>
           ))}
         </View>
@@ -1890,18 +1903,19 @@ function EditorForm({
               s={s}
             />
           )}
-          {(kind === "transaction" || kind === "recurring") && (
-            <Field
-              label={
-                kind === "recurring"
-                  ? "Next due date (YYYY-MM-DD)"
-                  : "Date & time (YYYY-MM-DDTHH:mm:ss+07:00)"
-              }
-              value={date}
-              onChange={setDate}
-              s={s}
-            />
-          )}
+          {(kind === "transaction" || kind === "recurring") &&
+            !(Platform.OS === "android" && CaptureNative) && (
+              <Field
+                label={
+                  kind === "recurring"
+                    ? "Next due date (YYYY-MM-DD)"
+                    : "Date & time (YYYY-MM-DDTHH:mm:ss+07:00)"
+                }
+                value={date}
+                onChange={setDate}
+                s={s}
+              />
+            )}
           {kind === "transaction" && (
             <Field
               label="Note"
