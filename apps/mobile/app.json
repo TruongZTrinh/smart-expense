@@ -3,7 +3,7 @@
     "name": "SmartExpense",
     "slug": "smart-expense",
     "scheme": "smartexpense",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "android": {
@@ -15,7 +15,7 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
-      "versionCode": 5,
+      "versionCode": 6,
       "allowBackup": false
     },
     "ios": {

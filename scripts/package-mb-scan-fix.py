@@ -1,16 +1,16 @@
-"""Verify and stage the 0.3.2 reduced-permission APK without overwriting previews."""
+"""Verify and stage the 0.3.3 reduced-permission APK without overwriting previews."""
 from pathlib import Path
 import hashlib,json,os,re,subprocess,zipfile
 root=Path(__file__).resolve().parents[1]
 sdk=Path(os.environ.get("ANDROID_HOME","D:/Android/Sdk"))/"build-tools/36.0.0"
 source=root/"apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
-target=root/"artifacts/android/smart-expense-0.3.2-preview-arm64.apk"
+target=root/"artifacts/android/smart-expense-0.3.3-preview-arm64.apk"
 previous=root/"artifacts/android/smart-expense-0.3.1-preview-arm64.apk"
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def aapt(*args): return subprocess.check_output([str(sdk/"aapt.exe"),*args,str(source)],text=True)
 assert digest(previous)=="d916188360674a04e50a36298560c679361b9a6923e2ec252c195dad27cf770f"
 badging=aapt("dump","badging")
-assert "name='com.smartexpense.app' versionCode='5' versionName='0.3.2'" in badging
+assert "name='com.smartexpense.app' versionCode='6' versionName='0.3.3'" in badging
 assert "native-code: 'arm64-v8a' 'x86_64'" in badging
 permissions=aapt("dump","permissions")
 manifest=subprocess.check_output([str(sdk/"aapt.exe"),"dump","xmltree",str(source),"AndroidManifest.xml"],text=True)
@@ -26,9 +26,13 @@ cert=signer(source);assert cert==signer(previous)
 subprocess.run([str(sdk/"zipalign.exe"),"-c","-P","16","4",str(source)],check=True)
 with zipfile.ZipFile(source) as z:
  bundle=z.read("assets/index.android.bundle");assert len(bundle)>100000
+ with zipfile.ZipFile(previous) as old:
+  assert hashlib.sha256(bundle).digest()!=hashlib.sha256(old.read("assets/index.android.bundle")).digest(), "Stale JS bundle"
+ assert b"chuyen tien thanh cong" in bundle, "MB card parser missing from bundle"
+
  assert b"sqlcipher" in z.read("lib/arm64-v8a/libexpo-sqlite.so") or b"sqlite3_key" in z.read("lib/arm64-v8a/libexpo-sqlite.so")
 assert not target.exists(),"Never overwrite versioned APKs"
 with target.open("xb") as f:f.write(source.read_bytes())
-receipt={"date":"2026-12-05","version":"0.3.2","versionCode":5,"package":"com.smartexpense.app","abis":["arm64-v8a","x86_64"],"artifact":target.relative_to(root).as_posix(),"sha256":digest(target),"bytes":target.stat().st_size,"sourceCommit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"sameSignerAs031":True,"certificateSha256":cert,"old031Sha256":digest(previous),"bankNotificationCaptureAvailable":False,"overlayAndBroadStoragePermissions":False,"embeddedBundleBytes":len(bundle),"signatureVerified":True,"alignment16KiBVerified":True,"physicalInstallVerified":False,"playProtectAcceptanceVerified":False,"deviceReport":"Owner confirmed 0.3.1 installs; reported MB coloured success card fails amount recognition. Only synthetic layout fixtures used for regression.","requiresMetro":False}
-(root/"docs/android-0.3.2-artifact.json").write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf-8")
+receipt={"date":"2026-12-05","version":"0.3.3","versionCode":6,"package":"com.smartexpense.app","abis":["arm64-v8a","x86_64"],"artifact":target.relative_to(root).as_posix(),"sha256":digest(target),"bytes":target.stat().st_size,"sourceCommit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"sameSignerAs031":True,"certificateSha256":cert,"old031Sha256":digest(previous),"bankNotificationCaptureAvailable":False,"overlayAndBroadStoragePermissions":False,"embeddedBundleBytes":len(bundle),"signatureVerified":True,"alignment16KiBVerified":True,"physicalInstallVerified":False,"playProtectAcceptanceVerified":False,"deviceReport":"Owner confirmed 0.3.1 installs; reported MB coloured success card fails amount recognition. Only synthetic layout fixtures used for regression.","requiresMetro":False}
+(root/"docs/android-0.3.3-artifact.json").write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf-8")
 print(json.dumps(receipt))

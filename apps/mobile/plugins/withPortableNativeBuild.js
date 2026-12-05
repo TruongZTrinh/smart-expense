@@ -4,6 +4,17 @@ const end = "// END TPT PORTABLE NATIVE BUILD";
 const block = `
 ${begin}
 // Generated from plugins/withPortableNativeBuild.js; no machine-specific paths.
+// React Native's default task inputs omit workspace packages outside mobile/.
+subprojects { tptProject ->
+    tptProject.tasks.configureEach { tptTask ->
+        if (tptTask.name == "createBundleReleaseJsAndAssets") {
+            tptTask.inputs.dir(new File(rootDir, "../../../packages/core/src"))
+                .withPropertyName("tptSharedCoreSource")
+                .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+        }
+    }
+}
+
 // A short staging root and CMake hashing avoid Windows' native-tool path limit.
 if (System.getProperty("os.name").toLowerCase().contains("windows")) {
     def tptRoot = System.getenv("TPT_NATIVE_CACHE_ROOT")
@@ -31,10 +42,18 @@ function configure(contents) {
   // Register before Expo/React root plugins can evaluate Android subprojects.
   const anchor = contents.search(/^apply plugin:/m);
   if (anchor < 0) throw Error("Cannot locate root Android plugin application.");
-  return contents.slice(0, anchor).trimEnd() + "\n" + block + "\n" + contents.slice(anchor).trim() + "\n";
+  return (
+    contents.slice(0, anchor).trimEnd() +
+    "\n" +
+    block +
+    "\n" +
+    contents.slice(anchor).trim() +
+    "\n"
+  );
 }
-module.exports = config => withProjectBuildGradle(config, result => {
-  result.modResults.contents = configure(result.modResults.contents);
-  return result;
-});
+module.exports = (config) =>
+  withProjectBuildGradle(config, (result) => {
+    result.modResults.contents = configure(result.modResults.contents);
+    return result;
+  });
 module.exports.configure = configure;
