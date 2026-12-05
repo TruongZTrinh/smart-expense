@@ -19,6 +19,7 @@ interface NativeCapture {
   cancelRecognition(): void;
   pendingNotifications(): Promise<NativeCandidate[]>;
   clearNotifications(): Promise<void>;
+  notificationCaptureAvailable(): boolean;
   notificationAccess(): boolean;
   requestNotificationAccess(): void;
   setNotificationCapture(enabled: boolean): void;

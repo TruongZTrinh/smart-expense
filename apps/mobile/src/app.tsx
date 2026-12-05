@@ -1024,26 +1024,28 @@ export function ExpenseApp() {
               <View style={s.card}>
                 <Text style={s.cardTitle}>Android notification capture</Text>
                 <Text style={s.helper}>
-                  Opt-in capture reads only approved banking apps and rejects
-                  authentication messages. Only transaction candidates are
-                  queued, encrypted with Android Keystore. Confirm each draft.
+                  {CaptureNative?.notificationCaptureAvailable()
+                    ? "Opt-in capture reads approved banking apps. Review every queued draft."
+                    : "Automatic bank notification reading is unavailable in this preview. Import an image or PDF from Scan, or enter a transaction manually."}
                 </Text>
-                <Action
-                  title="Enable capture & open permission settings"
-                  secondary
-                  onPress={() => {
-                    if (!CaptureNative) {
-                      Alert.alert(
-                        "Android only",
-                        "Use an Android development build.",
-                      );
-                      return;
-                    }
-                    CaptureNative.setNotificationCapture(true);
-                    CaptureNative.requestNotificationAccess();
-                  }}
-                  s={s}
-                />
+                {CaptureNative?.notificationCaptureAvailable() && (
+                  <Action
+                    title="Enable capture & open permission settings"
+                    secondary
+                    onPress={() => {
+                      if (!CaptureNative) {
+                        Alert.alert(
+                          "Android only",
+                          "Use an Android development build.",
+                        );
+                        return;
+                      }
+                      CaptureNative.setNotificationCapture(true);
+                      CaptureNative.requestNotificationAccess();
+                    }}
+                    s={s}
+                  />
+                )}
                 <Action
                   title="Disable notification capture"
                   secondary

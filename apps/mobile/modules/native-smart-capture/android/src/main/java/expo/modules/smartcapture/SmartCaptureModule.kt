@@ -33,6 +33,13 @@ class SmartCaptureModule : Module() {
     if(uris.size>10) return emptyList()
     return uris.filter {it.scheme=="content"}.map {it.toString()}
   }
+  private fun notificationCaptureAvailable(): Boolean {
+    val context = appContext.reactContext ?: return false
+    return try {
+      val info = context.packageManager.getServiceInfo(ComponentName(context, BankNotificationService::class.java), 0)
+      info.enabled
+    } catch (_: android.content.pm.PackageManager.NameNotFoundException) { false }
+  }
   override fun definition() = ModuleDefinition {
     Name("SmartCapture")
     Events("onDocumentsShared")
@@ -68,17 +75,20 @@ class SmartCaptureModule : Module() {
         catch(e:Exception) {promise.reject("DOCUMENT_FAILED","Could not read document. Use a clear image or unencrypted PDF (15 MB, 12 pages maximum).",null)}
       }
     }
+    Function("notificationCaptureAvailable") { notificationCaptureAvailable() }
     Function("notificationAccess") {
+      if (!notificationCaptureAvailable()) return@Function false
       val context = appContext.reactContext ?: return@Function false
       val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: ""
       enabled.split(":").any { ComponentName.unflattenFromString(it)?.className == BankNotificationService::class.java.name }
     }
     Function("requestNotificationAccess") {
+      if (!notificationCaptureAvailable()) return@Function
       appContext.currentActivity?.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
     Function("setNotificationCapture") { enabled: Boolean ->
       val context=appContext.reactContext ?: return@Function
-      context.getSharedPreferences("capture-settings",0).edit().putBoolean("enabled",enabled).apply()
+      context.getSharedPreferences("capture-settings",0).edit().putBoolean("enabled",enabled && notificationCaptureAvailable()).apply()
     }
     AsyncFunction("pendingNotifications") {
       val context=appContext.reactContext ?: throw Exception("Application unavailable")

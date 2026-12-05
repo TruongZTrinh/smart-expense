@@ -43,7 +43,7 @@ const manifest = {
         s.$["android:name"] ===
         "expo.modules.smartcapture.BankNotificationService",
     ).length,
-    1,
+    0,
   );
   assert.equal(
     activity["intent-filter"].filter((f) =>
@@ -60,6 +60,16 @@ const manifest = {
       ),
     ),
   );
+  // Explicit trusted-build opt-in still works; returning to the default removes
+  // an already registered listener rather than leaving stale sensitive access.
+  const enabled = plugin(
+    { name: "Synthetic", slug: "synthetic", mods: {} },
+    { bankNotificationCapture: true },
+  );
+  value = await enabled.mods.android.manifest(value);
+  assert.equal(value.modResults.manifest.application[0].service.length, 1);
+  value = await action(value);
+  assert.equal(value.modResults.manifest.application[0].service.length, 0);
   console.log(
     "Manifest plugin is idempotent; deep-link filters preserved and PDF/multiple shares configured.",
   );

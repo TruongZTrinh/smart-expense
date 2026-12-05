@@ -3,18 +3,19 @@
     "name": "SmartExpense",
     "slug": "smart-expense",
     "scheme": "smartexpense",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.smartexpense.app",
-      "permissions": [
-        "USE_BIOMETRIC"
-      ],
+      "permissions": ["USE_BIOMETRIC"],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
-      "versionCode": 3,
+      "versionCode": 4,
       "allowBackup": false
     },
     "ios": {
@@ -42,7 +43,12 @@
       ],
       "expo-local-authentication",
       "expo-notifications",
-      "./plugins/withSmartCapture.js",
+      [
+        "./plugins/withSmartCapture.js",
+        {
+          "bankNotificationCapture": false
+        }
+      ],
       "./plugins/withPortableNativeBuild"
     ]
   }
