@@ -15,7 +15,10 @@ import {
   View,
   useColorScheme,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
@@ -38,6 +41,8 @@ import {
   ShieldCheck,
   ArrowUpRight,
   ArrowDownLeft,
+  ChevronDown,
+  SlidersHorizontal,
 } from "lucide-react-native";
 import {
   monthOf,
@@ -74,6 +79,7 @@ import {
 } from "@expense/core";
 import CaptureNative from "native-smart-capture";
 import { CsvPanel } from "./csv-panel";
+import { CaptureWorkspace } from "./mobile-design";
 import { openNativeVault, persistNative, closeNativeVault } from "./storage";
 const id = () => Crypto.randomUUID();
 type Editor =
@@ -87,6 +93,7 @@ type Editor =
   | "restore"
   | null;
 export function ExpenseApp() {
+  const insets = useSafeAreaInsets();
   const [ledger, setLedger] = useState<Ledger | null>(null),
     [demo, setDemo] = useState(false),
     [tab, setTab] = useState("home"),
@@ -100,6 +107,7 @@ export function ExpenseApp() {
     [accountFilter, setAccountFilter] = useState("all"),
     [categoryFilter, setCategoryFilter] = useState("all"),
     [captureText, setCaptureText] = useState(""),
+    [historyFilters, setHistoryFilters] = useState(false),
     [drafts, setDrafts] = useState<CaptureDraft[]>([]),
     [month, setMonth] = useState(monthOf(new Date().toISOString())),
     [reduceMotion, setReduceMotion] = useState(false),
@@ -301,44 +309,60 @@ export function ExpenseApp() {
     return (
       <SafeAreaView style={s.safe}>
         <StatusBar style={palette === tokens.dark ? "light" : "dark"} />
-        <View style={s.gate}>
-          <View style={s.logo}>
-            <Leaf color="#fff" size={34} />
+        <ScrollView contentContainerStyle={s.gate}>
+          <View style={s.gateIntro}>
+            <View style={s.inline}>
+              <View style={s.gateMark}>
+                <Leaf color="#fff" size={26} />
+              </View>
+              <Text style={s.brand}>SmartExpense.</Text>
+            </View>
+            <Text style={s.hero}>A clearer view{"\n"}of your money.</Text>
+            <Text style={s.subtitle}>
+              Track daily spending. Turn receipts and banking screenshots into
+              transactions you can review.
+            </Text>
+            <View style={s.gatePreview}>
+              <View style={s.inline}>
+                <ScanLine color={palette.accent} size={23} />
+                <Text style={s.cardTitle}>Capture. Check. Save.</Text>
+              </View>
+              <Text style={s.helper}>
+                Import an image or PDF, check the amount and keep everything
+                together in your ledger.
+              </Text>
+              <View style={s.previewRule} />
+              <View style={s.inline}>
+                <ShieldCheck color={palette.accent} size={20} />
+                <Text style={[s.body, s.grow]}>
+                  Your records stay on this device.
+                </Text>
+              </View>
+            </View>
           </View>
-          <Text style={s.brand}>SmartExpense.</Text>
-          <Text style={s.hero}>Your money,{"\n"}a little clearer.</Text>
-          <Text style={s.subtitle}>
-            Track everyday spending. Capture banking screenshots. Keep your
-            records on your device.
-          </Text>
-          <View style={s.trust}>
-            <ShieldCheck color={palette.accent} size={22} />
-            <Text style={s.body}>Encrypted. Local. Yours.</Text>
+          <View style={s.gateActions}>
+            <Action
+              title={busy ? "Unlocking..." : "Create or unlock vault"}
+              onPress={() => void open()}
+              disabled={busy}
+              s={s}
+            />
+            <Action
+              title="Explore demo workspace"
+              secondary
+              onPress={() => {
+                setDemo(true);
+                demoRef.current = true;
+                setLedger(demoLedger());
+              }}
+              s={s}
+            />
+            <Text style={[s.helper, { textAlign: "center" }]}>
+              Use device biometrics to protect your vault. Demo changes are
+              temporary.
+            </Text>
           </View>
-          <Action
-            title={busy ? "Unlocking…" : "Create or unlock vault"}
-            onPress={() => void open()}
-            disabled={busy}
-            s={s}
-          />
-          <Action
-            title="Explore demo workspace"
-            secondary
-            onPress={() => {
-              setDemo(true);
-              demoRef.current = true;
-              setLedger(demoLedger());
-            }}
-            s={s}
-          />
-          <Text style={s.helper}>
-            A real vault requires device biometrics and a development build with
-            SQLCipher. Demo data stays in memory.
-          </Text>
-          <Text style={s.helper}>
-            iOS capture integration is planned; manual tracking is shared.
-          </Text>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   const summary = totals(ledger.transactions, month),
@@ -450,7 +474,17 @@ export function ExpenseApp() {
       )}
       {tab === "history" ? (
         <View style={s.content}>
-          <Text style={s.heading}>{tr("transactions")}</Text>
+          <View style={s.between}>
+            <Text style={s.heading}>{tr("transactions")}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add transaction"
+              onPress={() => edit()}
+              style={s.addButton}
+            >
+              <Plus color="#fff" size={23} />
+            </Pressable>
+          </View>
           <TextInput
             style={s.input}
             accessibilityLabel="Search transactions"
@@ -459,49 +493,66 @@ export function ExpenseApp() {
             value={search}
             onChangeText={setSearch}
           />
-          <TextInput
-            style={s.input}
-            accessibilityLabel="Month YYYY-MM"
-            value={month}
-            onChangeText={(v) => {
-              setMonth(v);
-            }}
-            placeholder="YYYY-MM"
-          />
-          <Choice
-            options={["all", "expense", "income", "transfer", "pending"]}
-            value={filter}
-            onChange={setFilter}
-            s={s}
-          />
-          <Action title={tr("add")} onPress={() => edit()} s={s} />
-          <View style={s.columns}>
-            <NativeSelect
-              label="Account"
-              value={accountFilter}
-              onChange={setAccountFilter}
-              options={[
-                { id: "all", name: "All accounts" },
-                ...ledger.accounts,
-              ]}
-              s={s}
-            />
-            <NativeSelect
-              label="Category"
-              value={categoryFilter}
-              onChange={setCategoryFilter}
-              options={[
-                { id: "all", name: "All categories" },
-                ...ledger.categories,
-              ]}
-              s={s}
-            />
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: historyFilters }}
+            onPress={() => setHistoryFilters(!historyFilters)}
+            style={s.filterToggle}
+          >
+            <SlidersHorizontal size={18} color={palette.accent} />
+            <Text style={[s.link, s.grow]}>Filters</Text>
+            <Text style={s.meta}>
+              {filter === "all" ? "All types" : filter}
+            </Text>
+            <ChevronDown size={18} color={palette.muted} />
+          </Pressable>
+          {historyFilters && (
+            <View style={s.filterPanel}>
+              <TextInput
+                style={s.input}
+                accessibilityLabel="Month YYYY-MM"
+                value={month}
+                onChangeText={(v) => {
+                  setMonth(v);
+                }}
+                placeholder="YYYY-MM"
+              />
+              <Choice
+                options={["all", "expense", "income", "transfer", "pending"]}
+                value={filter}
+                onChange={setFilter}
+                s={s}
+              />
+              <View style={s.columns}>
+                <NativeSelect
+                  label="Account"
+                  value={accountFilter}
+                  onChange={setAccountFilter}
+                  options={[
+                    { id: "all", name: "All accounts" },
+                    ...ledger.accounts,
+                  ]}
+                  s={s}
+                />
+                <NativeSelect
+                  label="Category"
+                  value={categoryFilter}
+                  onChange={setCategoryFilter}
+                  options={[
+                    { id: "all", name: "All categories" },
+                    ...ledger.categories,
+                  ]}
+                  s={s}
+                />
+              </View>
+            </View>
+          )}
           <FlatList
             data={rows}
             keyExtractor={(t) => t.id}
             renderItem={({ item }) => txRow(item)}
             contentContainerStyle={{ paddingBottom: 20 }}
+            keyboardShouldPersistTaps="handled"
             ListEmptyComponent={<Text style={s.helper}>{tr("noData")}</Text>}
           />
         </View>
@@ -521,8 +572,10 @@ export function ExpenseApp() {
                       day: "numeric",
                     }).format(new Date())}
               </Text>
-              <Text style={s.heading}>{tr("welcome")}</Text>
-              <Text style={s.subtitle}>{tr("subtitle")}</Text>
+              <Text style={s.heading}>Your overview</Text>
+              <Text style={s.subtitle}>
+                A little clarity for your everyday spending.
+              </Text>
               <View style={s.balance}>
                 <View style={s.between}>
                   <Text style={s.balanceLabel}>{tr("balance")}</Text>
@@ -545,24 +598,46 @@ export function ExpenseApp() {
                   <Text style={s.metric}>{m(spent)}</Text>
                 </View>
               </View>
-              <Action title={tr("add")} onPress={() => edit()} s={s} />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Open Smart Capture"
-                onPress={() => setTab("scan")}
-                style={({ pressed }) => [
-                  s.captureShortcut,
-                  pressed && s.pressed,
-                ]}
-              >
-                <ScanLine size={24} color={palette.accent} />
-                <View style={s.grow}>
-                  <Text style={s.rowTitle}>Skip the typing</Text>
-                  <Text style={s.helper}>
-                    Review a screenshot or bank message.
-                  </Text>
-                </View>
-              </Pressable>
+              <View style={s.columns}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add transaction"
+                  onPress={() => edit()}
+                  style={({ pressed }) => [
+                    s.homeAction,
+                    s.homeActionPrimary,
+                    pressed && s.pressed,
+                  ]}
+                >
+                  <Plus size={22} color="#fff" />
+                  <Text style={s.buttonText}>Add transaction</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Smart Capture"
+                  onPress={() => setTab("scan")}
+                  style={({ pressed }) => [s.homeAction, pressed && s.pressed]}
+                >
+                  <ScanLine size={22} color={palette.accent} />
+                  <Text style={s.rowTitle}>Scan & import</Text>
+                </Pressable>
+              </View>
+              <View style={s.between}>
+                <Text style={s.cardTitle}>{tr("recent")}</Text>
+                <Pressable
+                  onPress={() => setTab("history")}
+                  accessibilityRole="button"
+                  style={s.iconButton}
+                >
+                  <Text style={s.link}>View all</Text>
+                </Pressable>
+              </View>
+              {rows.slice(0, 5).map(txRow)}
+              {!rows.length && (
+                <Text style={s.helper}>
+                  Add your first transaction to get started.
+                </Text>
+              )}
               <View style={s.card}>
                 <View style={s.between}>
                   <Text style={s.cardTitle}>{tr("budget")}</Text>
@@ -585,139 +660,43 @@ export function ExpenseApp() {
                   {m(ledger.settings.monthlyBudget - spent)} {tr("remaining")}
                 </Text>
               </View>
-              <View style={s.between}>
-                <Text style={s.cardTitle}>{tr("recent")}</Text>
-                <Pressable
-                  onPress={() => setTab("history")}
-                  accessibilityRole="button"
-                  style={s.iconButton}
-                >
-                  <Text style={s.link}>View all</Text>
-                </Pressable>
-              </View>
-              {rows.slice(0, 5).map(txRow)}
-              {!rows.length && (
-                <Text style={s.helper}>
-                  Add your first transaction to get started.
-                </Text>
-              )}
             </>
           )}
           {tab === "scan" && (
-            <>
-              <Text style={s.heading}>{tr("capture")}</Text>
-              <Text style={s.subtitle}>
-                Less typing. More time for everything else.
-              </Text>
-              <View
-                style={[s.card, { alignItems: "center", paddingVertical: 35 }]}
-              >
-                <ScanLine size={55} color={palette.accent} />
-                <Text style={s.cardTitle}>
-                  One document. One reviewed transaction.
-                </Text>
-                <Text style={[s.helper, { textAlign: "center" }]}>
-                  Choose up to 10 documents, or share images/PDFs from another
-                  Android app. Up to 15 MB/file, 12 PDF pages. Each PDF creates
-                  one draft; check that its pages belong to one transaction.
-                  Recognition stays on your device.
-                </Text>
-                <Action
-                  title="Choose screenshots"
-                  onPress={() => void pickImage()}
-                  disabled={busy}
-                  s={s}
-                />
-                <Action
-                  title="Scan a receipt"
-                  secondary
-                  onPress={() => void pickImage(true)}
-                  disabled={busy}
-                  s={s}
-                />
-              </View>
-              <Action
-                title="Import PDF or image files"
-                onPress={() => void pickDocuments()}
-                disabled={busy}
-                s={s}
-              />
-              {busy && (
-                <Action
-                  title="Cancel recognition"
-                  secondary
-                  onPress={() => {
-                    recognitionEpoch.current++;
-                    CaptureNative?.cancelRecognition();
-                    setMessage(
-                      "Recognition cancelled; completed drafts remain.",
-                    );
-                  }}
-                  s={s}
-                />
-              )}
-              <View style={s.card}>
-                <Text style={s.cardTitle}>Quick text or document</Text>
-                <TextInput
-                  multiline
-                  style={[s.input, { minHeight: 110 }]}
-                  accessibilityLabel="Capture text"
-                  placeholder="Ăn sáng 35k, cà phê 25k, đổ xăng 50k…"
-                  placeholderTextColor={palette.muted}
-                  value={captureText}
-                  onChangeText={setCaptureText}
-                />
-                <Action
-                  title="Create text drafts"
-                  onPress={() => {
-                    try {
-                      setDrafts([...drafts, ...parseText(captureText)]);
-                      setCaptureText("");
-                    } catch (e) {
-                      showError(e);
-                    }
-                  }}
-                  s={s}
-                />
-                <Action
-                  title="Parse document text"
-                  secondary
-                  onPress={() => {
-                    try {
-                      setDrafts([...drafts, parseDocument(captureText)]);
-                      setCaptureText("");
-                    } catch (e) {
-                      showError(e);
-                    }
-                  }}
-                  s={s}
-                />
-              </View>
-              {drafts.map((d, i) => (
-                <View key={i} style={s.card}>
-                  <Text style={s.cardTitle}>{d.title}</Text>
-                  <Text style={s.body}>
-                    {d.amountMinor ? m(d.amountMinor) : "Amount needs review"}
-                  </Text>
-                  {d.warnings.map((w) => (
-                    <Text key={w} style={s.warning}>
-                      {w}
-                    </Text>
-                  ))}
-                  <Action
-                    title="Review draft"
-                    onPress={() => edit(undefined, d)}
-                    s={s}
-                  />
-                  <Action
-                    title="Discard"
-                    secondary
-                    onPress={() => setDrafts(drafts.filter((_, j) => j !== i))}
-                    s={s}
-                  />
-                </View>
-              ))}
-            </>
+            <CaptureWorkspace
+              palette={palette}
+              drafts={drafts}
+              busy={busy}
+              text={captureText}
+              setText={setCaptureText}
+              money={m}
+              onImage={() => void pickImage()}
+              onCamera={() => void pickImage(true)}
+              onFiles={() => void pickDocuments()}
+              onCancel={() => {
+                recognitionEpoch.current++;
+                CaptureNative?.cancelRecognition();
+                setMessage("Recognition cancelled; completed drafts remain.");
+              }}
+              onParseText={() => {
+                try {
+                  setDrafts([...drafts, ...parseText(captureText)]);
+                  setCaptureText("");
+                } catch (e) {
+                  showError(e);
+                }
+              }}
+              onParseDocument={() => {
+                try {
+                  setDrafts([...drafts, parseDocument(captureText)]);
+                  setCaptureText("");
+                } catch (e) {
+                  showError(e);
+                }
+              }}
+              onReview={(d) => edit(undefined, d)}
+              onDiscard={(i) => setDrafts(drafts.filter((_, j) => j !== i))}
+            />
           )}
           {tab === "reports" && (
             <>
@@ -1182,15 +1161,12 @@ export function ExpenseApp() {
               </View>
             </>
           )}
-          <Text style={[s.helper, { textAlign: "center", marginVertical: 24 }]}>
-            {demo
-              ? "Demo changes are not saved."
-              : "Encrypted locally · No cloud sync"}
-            {"\n"}Small habits. A clearer tomorrow.
+          <Text style={[s.helper, { textAlign: "center", marginVertical: 16 }]}>
+            {demo ? "Demo changes are not saved." : "Encrypted on this device"}
           </Text>
         </ScrollView>
       )}
-      <View style={s.tabs}>
+      <View style={[s.tabs, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         {(
           [
             ["home", LayoutDashboard, "Home"],
@@ -1206,7 +1182,11 @@ export function ExpenseApp() {
             accessibilityLabel={label}
             key={key}
             onPress={() => setTab(key)}
-            style={({ pressed }) => [s.tab, pressed && s.pressed]}
+            style={({ pressed }) => [
+              s.tab,
+              tab === key && key !== "scan" && s.activeTab,
+              pressed && s.pressed,
+            ]}
           >
             <View style={key === "scan" ? s.scanTab : undefined}>
               <Icon
@@ -1238,7 +1218,7 @@ export function ExpenseApp() {
       >
         <SafeAreaView style={s.safe}>
           <View style={s.header}>
-            <Text style={s.cardTitle}>
+            <Text accessibilityRole="header" style={[s.cardTitle, s.grow]}>
               {editor === "transaction"
                 ? existing
                   ? "Edit transaction"
@@ -1346,9 +1326,13 @@ function NativeSelect({
         onPress={() => setOpen(true)}
         style={[s.input, { justifyContent: "center" }]}
       >
-        <Text style={s.meta} numberOfLines={1}>
-          {options.find((o) => o.id === value)?.name ?? "All"}
-        </Text>
+        <Text style={s.meta}>{label}</Text>
+        <View style={s.between}>
+          <Text style={[s.rowTitle, s.grow]}>
+            {options.find((o) => o.id === value)?.name ?? "All"}
+          </Text>
+          <ChevronDown size={18} color={s.helper.color} />
+        </View>
       </Pressable>
       <Modal
         visible={open}
@@ -1498,6 +1482,8 @@ function EditorForm({
   onDone: () => void;
 }) {
   const initialDocument = t?.document ?? d?.document;
+  const [showCaptureDetails, setShowCaptureDetails] = useState(false);
+  const [showDocumentDetails, setShowDocumentDetails] = useState(false);
   const [documentKind, setDocumentKind] = useState(
     initialDocument?.kind ?? "unknown",
   );
@@ -1741,37 +1727,35 @@ function EditorForm({
   return (
     <View style={s.form}>
       {kind === "transaction" && (
-        <>
-          {d?.recipient && (
-            <>
-              <Text style={s.helper}>Recipient: {d.recipient}</Text>
-              <Action
-                title="Use recipient as title"
-                secondary
-                onPress={() => setTitle(d.recipient!)}
-                s={s}
-              />
-            </>
-          )}
-          <Field
-            label="Bank or provider"
-            value={provider}
-            onChange={setProvider}
-            s={s}
+        <View style={s.amountPanel}>
+          <Text style={s.amountLabel}>Amount in VND</Text>
+          <TextInput
+            accessibilityLabel="Amount (VND)"
+            style={s.amountInput}
+            keyboardType="number-pad"
+            value={amount}
+            onChangeText={setAmount}
+            placeholder="0"
+            placeholderTextColor={s.amountLabel.color}
+            selectTextOnFocus
           />
-          <Field
-            label="Transaction reference"
-            value={reference}
-            onChange={setReference}
-            s={s}
-          />
-        </>
+          <Text style={s.amountHint}>
+            {d
+              ? "Check this amount against the original."
+              : "Enter the total for this transaction."}
+          </Text>
+        </View>
       )}
-      {d?.warnings.map((w) => (
-        <Text key={w} style={s.warning}>
-          {w}
-        </Text>
-      ))}
+      {d && d.warnings.length > 0 && (
+        <View style={s.reviewNotice}>
+          <Text style={s.label}>Before you save</Text>
+          {d.warnings.map((w, i) => (
+            <Text key={i} style={s.warning}>
+              {w}
+            </Text>
+          ))}
+        </View>
+      )}
       {kind === "backup" || kind === "restore" ? (
         <>
           <Text style={s.helper}>
@@ -1804,7 +1788,7 @@ function EditorForm({
               s={s}
             />
           )}
-          {!["category", "rule"].includes(kind ?? "") && (
+          {!["category", "rule", "transaction"].includes(kind ?? "") && (
             <Field
               label={
                 kind === "account" ? "Opening balance (VND)" : "Amount (VND)"
@@ -1823,53 +1807,51 @@ function EditorForm({
               s={s}
             />
           )}
-          {(kind === "transaction" || kind === "recurring") &&
-            (Platform.OS === "android" && CaptureNative ? (
-              <>
-                <Text style={s.label}>
-                  {kind === "recurring" ? "Next due date" : "Date & time"}
-                </Text>
-                <Action
-                  title={new Intl.DateTimeFormat(l.settings.locale, {
-                    dateStyle: "medium",
-                    ...(kind === "transaction"
-                      ? { timeStyle: "short" as const }
-                      : {}),
-                  }).format(new Date(date))}
-                  secondary
-                  onPress={() =>
-                    void CaptureNative!
-                      .pickDate(date, kind === "transaction")
-                      .then(setDate)
-                      .catch((e) => setError(String(e)))
-                  }
-                  s={s}
-                />
-              </>
-            ) : (
-              <>
-                <Text style={s.label}>Type</Text>
-                <Choice
-                  options={
-                    kind === "transaction"
-                      ? ["expense", "income", "transfer"]
-                      : ["expense", "income"]
-                  }
-                  value={type}
-                  onChange={(v) => setType(v as typeof type)}
-                  s={s}
-                />
-                <Text style={s.label}>Account</Text>
-                <Choice
-                  options={l.accounts.map((a) => a.name)}
-                  value={l.accounts.find((a) => a.id === account)?.name ?? ""}
-                  onChange={(v) =>
-                    setAccount(l.accounts.find((a) => a.name === v)!.id)
-                  }
-                  s={s}
-                />
-              </>
-            ))}
+          {(kind === "transaction" || kind === "recurring") && (
+            <>
+              <Text style={s.label}>Type</Text>
+              <Choice
+                options={
+                  kind === "transaction"
+                    ? ["expense", "income", "transfer"]
+                    : ["expense", "income"]
+                }
+                value={type}
+                onChange={(v) => setType(v as typeof type)}
+                s={s}
+              />
+              <NativeSelect
+                label="Account"
+                value={account}
+                onChange={setAccount}
+                options={l.accounts}
+                s={s}
+              />
+              {Platform.OS === "android" && CaptureNative && (
+                <View style={s.field}>
+                  <Text style={s.label}>
+                    {kind === "recurring" ? "Next due date" : "Date & time"}
+                  </Text>
+                  <Action
+                    title={new Intl.DateTimeFormat(l.settings.locale, {
+                      dateStyle: "medium",
+                      ...(kind === "transaction"
+                        ? { timeStyle: "short" as const }
+                        : {}),
+                    }).format(new Date(date))}
+                    secondary
+                    onPress={() =>
+                      void CaptureNative!
+                        .pickDate(date, kind === "transaction")
+                        .then(setDate)
+                        .catch((e) => setError(String(e)))
+                    }
+                    s={s}
+                  />
+                </View>
+              )}
+            </>
+          )}
           {type === "transfer" && kind === "transaction" ? (
             <>
               <Text style={s.label}>Destination account</Text>
@@ -1889,15 +1871,11 @@ function EditorForm({
               kind ?? "",
             ) && (
               <>
-                <Text style={s.label}>Category</Text>
-                <Choice
-                  options={l.categories.map((c) => c.name)}
-                  value={
-                    l.categories.find((c) => c.id === category)?.name ?? ""
-                  }
-                  onChange={(v) =>
-                    setCategory(l.categories.find((c) => c.name === v)!.id)
-                  }
+                <NativeSelect
+                  label="Category"
+                  options={l.categories}
+                  value={category}
+                  onChange={setCategory}
                   s={s}
                 />
               </>
@@ -1942,60 +1920,117 @@ function EditorForm({
           )}
         </>
       )}
+      {kind === "transaction" && (
+        <View style={s.card}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showCaptureDetails }}
+            onPress={() => setShowCaptureDetails(!showCaptureDetails)}
+            style={s.disclosureRow}
+          >
+            <Text style={[s.cardTitle, s.grow]}>Bank & reference</Text>
+            <ChevronDown size={20} color={s.helper.color} />
+          </Pressable>
+          {showCaptureDetails && (
+            <>
+              <Field
+                label="Bank or provider"
+                value={provider}
+                onChange={setProvider}
+                s={s}
+              />
+              <Field
+                label="Transaction reference"
+                value={reference}
+                onChange={setReference}
+                s={s}
+              />
+              {d?.recipient && (
+                <>
+                  <Text style={s.helper}>Recipient: {d.recipient}</Text>
+                  <Action
+                    title="Use recipient as title"
+                    secondary
+                    onPress={() => setTitle(d.recipient!)}
+                    s={s}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </View>
+      )}
       {kind === "transaction" && initialDocument && (
         <View style={s.card}>
-          <Text style={s.cardTitle}>Document details</Text>
-          <Choice
-            options={[...documentKinds]}
-            value={documentKind}
-            onChange={(v) => setDocumentKind(v as typeof documentKind)}
-            s={s}
-          />
-          <Text style={s.label}>Merchant</Text>
-          <TextInput
-            accessibilityLabel="Merchant"
-            style={s.input}
-            value={documentMerchant}
-            maxLength={120}
-            onChangeText={setDocumentMerchant}
-          />
-          <Text style={s.label}>Subtotal (VND)</Text>
-          <TextInput
-            accessibilityLabel="Subtotal (VND)"
-            keyboardType="numeric"
-            style={s.input}
-            value={documentSubtotal}
-            onChangeText={setDocumentSubtotal}
-          />
-          <Text style={s.label}>Tax (VND)</Text>
-          <TextInput
-            accessibilityLabel="Tax (VND)"
-            keyboardType="numeric"
-            style={s.input}
-            value={documentTax}
-            onChangeText={setDocumentTax}
-          />
-          <Text style={s.label}>Discount (VND)</Text>
-          <TextInput
-            accessibilityLabel="Discount (VND)"
-            keyboardType="numeric"
-            style={s.input}
-            value={documentDiscount}
-            onChangeText={setDocumentDiscount}
-          />
-          <Text style={s.label}>Line items</Text>
-          <TextInput
-            accessibilityLabel="Line items"
-            style={[s.input, { minHeight: 100 }]}
-            multiline
-            maxLength={24000}
-            value={documentItems}
-            onChangeText={setDocumentItems}
-          />
-          <Text style={s.helper}>
-            One item per line: name | quantity | unit VND | total VND. Included
-            in this transaction, never extra expenses.
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showDocumentDetails }}
+            onPress={() => setShowDocumentDetails(!showDocumentDetails)}
+            style={s.disclosureRow}
+          >
+            <View style={s.grow}>
+              <Text style={s.cardTitle}>Document details</Text>
+              <Text style={s.helper}>
+                {initialDocument.items.length} items, tax and discount
+              </Text>
+            </View>
+            <ChevronDown size={20} color={s.helper.color} />
+          </Pressable>
+          {showDocumentDetails && (
+            <>
+              <Choice
+                options={[...documentKinds]}
+                value={documentKind}
+                onChange={(v) => setDocumentKind(v as typeof documentKind)}
+                s={s}
+              />
+              <Text style={s.label}>Merchant</Text>
+              <TextInput
+                accessibilityLabel="Merchant"
+                style={s.input}
+                value={documentMerchant}
+                maxLength={120}
+                onChangeText={setDocumentMerchant}
+              />
+              <Text style={s.label}>Subtotal (VND)</Text>
+              <TextInput
+                accessibilityLabel="Subtotal (VND)"
+                keyboardType="numeric"
+                style={s.input}
+                value={documentSubtotal}
+                onChangeText={setDocumentSubtotal}
+              />
+              <Text style={s.label}>Tax (VND)</Text>
+              <TextInput
+                accessibilityLabel="Tax (VND)"
+                keyboardType="numeric"
+                style={s.input}
+                value={documentTax}
+                onChangeText={setDocumentTax}
+              />
+              <Text style={s.label}>Discount (VND)</Text>
+              <TextInput
+                accessibilityLabel="Discount (VND)"
+                keyboardType="numeric"
+                style={s.input}
+                value={documentDiscount}
+                onChangeText={setDocumentDiscount}
+              />
+              <Text style={s.label}>Line items</Text>
+              <TextInput
+                accessibilityLabel="Line items"
+                style={[s.input, { minHeight: 100 }]}
+                multiline
+                maxLength={24000}
+                value={documentItems}
+                onChangeText={setDocumentItems}
+              />
+              <Text style={s.helper}>
+                One item per line: name | quantity | unit VND | total VND.
+                Included in this transaction, never extra expenses.
+              </Text>
+            </>
+          )}
         </View>
       )}
       {error.startsWith("Possible duplicate") && (
@@ -2034,10 +2069,97 @@ function EditorForm({
 }
 function styles(p: typeof tokens.light) {
   return StyleSheet.create({
+    homeAction: {
+      flex: 1,
+      minWidth: 130,
+      minHeight: 88,
+      padding: 16,
+      borderRadius: 18,
+      gap: 9,
+      alignItems: "flex-start",
+      justifyContent: "center",
+      backgroundColor: p.surface,
+      borderWidth: 1,
+      borderColor: p.border,
+    },
+    homeActionPrimary: { backgroundColor: "#185B46", borderColor: "#185B46" },
+    gateIntro: { gap: 24 },
+    gateActions: { gap: 12 },
+    gateMark: {
+      width: 46,
+      height: 46,
+      borderRadius: 15,
+      backgroundColor: "#185B46",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    gatePreview: {
+      backgroundColor: p.surface,
+      borderRadius: 22,
+      padding: 22,
+      gap: 16,
+      borderWidth: 1,
+      borderColor: p.border,
+    },
+    previewRule: { height: 1, backgroundColor: p.border },
+    addButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 16,
+      backgroundColor: "#185B46",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    filterToggle: {
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    filterPanel: {
+      gap: 12,
+      backgroundColor: p.surface,
+      padding: 14,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: p.border,
+    },
+    activeTab: { backgroundColor: p.bg, borderRadius: 15 },
+    amountPanel: {
+      backgroundColor: "#185B46",
+      borderRadius: 22,
+      padding: 22,
+      gap: 10,
+    },
+    amountLabel: { color: "#d0e8dc", fontSize: 13, fontWeight: "600" },
+    amountInput: {
+      fontSize: 36,
+      lineHeight: 44,
+      fontWeight: "700",
+      color: "#fff",
+      paddingVertical: 4,
+      fontVariant: ["tabular-nums"],
+      letterSpacing: -1,
+    },
+    amountHint: { fontSize: 12, lineHeight: 19, color: "#d0e8dc" },
+    reviewNotice: {
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: p.border,
+      backgroundColor: p.surface,
+      gap: 10,
+    },
+    disclosureRow: {
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
     safe: { flex: 1, backgroundColor: p.bg },
     header: {
-      paddingHorizontal: 22,
-      paddingVertical: 10,
+      paddingHorizontal: 20,
+      paddingVertical: 8,
       backgroundColor: p.bg,
       borderBottomWidth: 1,
       borderBottomColor: p.border,
@@ -2052,9 +2174,15 @@ function styles(p: typeof tokens.light) {
       color: p.text,
     },
     inline: { flexDirection: "row", alignItems: "center", gap: 9 },
-    scroll: { padding: 20, paddingBottom: 36, gap: 20 },
+    scroll: { padding: 20, paddingBottom: 28, gap: 20 },
     content: { flex: 1, padding: 20, gap: 15 },
-    gate: { flex: 1, justifyContent: "center", padding: 30, gap: 20 },
+    gate: {
+      flexGrow: 1,
+      justifyContent: "space-between",
+      padding: 24,
+      paddingTop: 32,
+      gap: 40,
+    },
     logo: {
       backgroundColor: "#185B46",
       width: 72,
@@ -2065,14 +2193,14 @@ function styles(p: typeof tokens.light) {
       marginBottom: 12,
     },
     hero: {
-      fontSize: 44,
-      lineHeight: 49,
+      fontSize: 40,
+      lineHeight: 45,
       fontWeight: "700",
       letterSpacing: -2,
       color: p.text,
     },
     heading: {
-      fontSize: 29,
+      fontSize: 30,
       lineHeight: 37,
       fontWeight: "700",
       letterSpacing: -1,
@@ -2091,7 +2219,7 @@ function styles(p: typeof tokens.light) {
     button: {
       minHeight: 50,
       backgroundColor: "#185B46",
-      borderRadius: 11,
+      borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
       padding: 14,
@@ -2109,8 +2237,8 @@ function styles(p: typeof tokens.light) {
       backgroundColor: p.surface,
       borderColor: p.border,
       borderWidth: 1,
-      borderRadius: 12,
-      padding: 20,
+      borderRadius: 20,
+      padding: 18,
       gap: 14,
     },
     captureShortcut: {
@@ -2132,20 +2260,20 @@ function styles(p: typeof tokens.light) {
     },
     balance: {
       backgroundColor: "#185B46",
-      borderRadius: 12,
+      borderRadius: 22,
       padding: 24,
-      gap: 18,
+      gap: 14,
     },
     balanceLabel: { color: "#d0e8dc", fontSize: 13 },
     balanceNumber: {
-      fontSize: 37,
+      fontSize: 34,
       fontWeight: "600",
       color: "#fff",
       letterSpacing: -1.5,
       fontVariant: ["tabular-nums"],
     },
     columns: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-    half: { flex: 1, minWidth: 140, padding: 16 },
+    half: { flex: 1, minWidth: 130, padding: 16 },
     metric: {
       fontSize: 20,
       fontWeight: "700",
@@ -2210,21 +2338,22 @@ function styles(p: typeof tokens.light) {
       backgroundColor: p.surface,
       borderTopWidth: 1,
       borderTopColor: p.border,
-      paddingTop: 9,
-      paddingBottom: Platform.OS === "ios" ? 28 : 18,
+      paddingTop: 8,
+      paddingHorizontal: 10,
+      gap: 3,
     },
     tab: {
       flex: 1,
-      minHeight: 50,
+      minHeight: 58,
       alignItems: "center",
       justifyContent: "center",
       gap: 5,
     },
-    tabLabel: { fontSize: 11, color: p.muted },
+    tabLabel: { fontSize: 11, lineHeight: 16, color: p.muted },
     scanTab: {
       backgroundColor: "#185B46",
-      borderRadius: 11,
-      paddingHorizontal: 13,
+      borderRadius: 14,
+      paddingHorizontal: 14,
       paddingVertical: 6,
       marginTop: -9,
     },

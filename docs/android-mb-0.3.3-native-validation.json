@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-05",
+  "version": "0.3.3",
+  "apkSha256": "47aef86a259f99662eebc97885444d2f65ca516ff70eb735e08220b140bc385f",
+  "exactPackagedApkInstalled": true,
+  "emulator": "SmartExpenseDocsQA Android15/API35 x86_64",
+  "source": "System document picker synthetic blue MB PNG",
+  "amountVnd": 246810,
+  "dateTimeVietnam": "2026-12-05T16:25:00+07:00",
+  "provider": "MB Bank",
+  "actualNativeFormAssertionsPassed": true,
+  "realFinancialDataUsed": false,
+  "originalOwnerImageAccuracyVerified": false,
+  "contrastRetryBranchIndependentlyAsserted": false
+}

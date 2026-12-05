@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-05",
+  "version": "0.3.3",
+  "versionCode": 6,
+  "package": "com.smartexpense.app",
+  "abis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "artifact": "artifacts/android/smart-expense-0.3.3-preview-arm64.apk",
+  "sha256": "47aef86a259f99662eebc97885444d2f65ca516ff70eb735e08220b140bc385f",
+  "bytes": 114265025,
+  "sourceCommit": "f850341fe7461515fe0228524f95217b3d1a6a5d",
+  "sameSignerAs031": true,
+  "certificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+  "old031Sha256": "d916188360674a04e50a36298560c679361b9a6923e2ec252c195dad27cf770f",
+  "bankNotificationCaptureAvailable": false,
+  "overlayAndBroadStoragePermissions": false,
+  "embeddedBundleBytes": 5119572,
+  "signatureVerified": true,
+  "alignment16KiBVerified": true,
+  "physicalInstallVerified": false,
+  "playProtectAcceptanceVerified": false,
+  "deviceReport": "Owner confirmed 0.3.1 installs; reported MB coloured success card fails amount recognition. Only synthetic layout fixtures used for regression.",
+  "requiresMetro": false
+}
