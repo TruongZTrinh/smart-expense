@@ -83,7 +83,7 @@ class SmartCaptureModule : Module() {
       enabled.split(":").any { ComponentName.unflattenFromString(it)?.className == BankNotificationService::class.java.name }
     }
     Function("requestNotificationAccess") {
-      if (!notificationCaptureAvailable()) return@Function
+      if (!notificationCaptureAvailable()) return@Function null
       appContext.currentActivity?.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
     Function("setNotificationCapture") { enabled: Boolean ->
