@@ -16,7 +16,8 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "versionCode": 7,
-      "allowBackup": false
+      "allowBackup": false,
+      "icon": "./assets/icon.png"
     },
     "ios": {
       "bundleIdentifier": "com.smartexpense.app",
@@ -50,6 +51,7 @@
         }
       ],
       "./plugins/withPortableNativeBuild"
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

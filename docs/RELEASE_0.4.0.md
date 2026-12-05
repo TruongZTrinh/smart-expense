@@ -8,4 +8,4 @@ APK: artifacts/android/smart-expense-0.4.0-preview-arm64.apk, versionCode 7. Sam
 
 Scan: choose screenshots, camera or Files / PDF. New drafts appear in Review queue; tap Review draft, check the amount/date/type/account/category and save. Existing unsaved drafts are not re-parsed automatically: discard and import the image again. No real-world OCR accuracy guarantee. Synthetic native fixture evidence and UI screenshots are recorded separately from physical OPPO acceptance.
 
-Only owned existing code-drawn icons are used unless the owner-specified asset pack is found. No real financial images committed, no external asset upload/publication. Design decisions: design/MOBILE_0.4.0.md. Final validation: VALIDATION_0.4.0.md.
+Owner-supplied smart-expense.png is used unchanged for the Android icon, in-app branding and a faint welcome backdrop. No real financial images committed, no external asset upload/publication. Design decisions: design/MOBILE_0.4.0.md. Final validation: VALIDATION_0.4.0.md.

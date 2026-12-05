@@ -1,0 +1,61 @@
+{
+  "method": "WCAG relative luminance; selected semantic foreground/background pairs, not a full native accessibility audit",
+  "pairs": [
+    {
+      "state": "light body on surface",
+      "foreground": "#17392E",
+      "background": "#FFFFFF",
+      "contrast": 12.64,
+      "normalTextAA": true
+    },
+    {
+      "state": "light helper on background",
+      "foreground": "#53665D",
+      "background": "#F2F5F4",
+      "contrast": 5.59,
+      "normalTextAA": true
+    },
+    {
+      "state": "dark body on surface",
+      "foreground": "#EDF5EF",
+      "background": "#1A2C23",
+      "contrast": 13.24,
+      "normalTextAA": true
+    },
+    {
+      "state": "dark helper on background",
+      "foreground": "#B7C8BE",
+      "background": "#101D18",
+      "contrast": 9.92,
+      "normalTextAA": true
+    },
+    {
+      "state": "primary button",
+      "foreground": "#FFFFFF",
+      "background": "#185B46",
+      "contrast": 8.0,
+      "normalTextAA": true
+    },
+    {
+      "state": "amount helper",
+      "foreground": "#D0E8DC",
+      "background": "#185B46",
+      "contrast": 6.2,
+      "normalTextAA": true
+    },
+    {
+      "state": "light missing amount badge",
+      "foreground": "#805313",
+      "background": "#FFF1D8",
+      "contrast": 5.95,
+      "normalTextAA": true
+    },
+    {
+      "state": "dark missing amount badge",
+      "foreground": "#FFD28B",
+      "background": "#49361E",
+      "contrast": 8.11,
+      "normalTextAA": true
+    }
+  ]
+}

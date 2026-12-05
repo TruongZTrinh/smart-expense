@@ -13,3 +13,5 @@ Tokens: existing semantic light/dark palette retained. System sans, 30px screen 
 Form: amount first, type/account always available, dropdown category, secondary bank/reference/document metadata progressively disclosed. Retain all correction fields, duplicate safeguard and error messages. Keep keyboard dismissal and close/cancel reachable. Do not persist source screenshots for UI previews.
 
 QA plan: exact packaged APK on dedicated synthetic Android emulator; blue MB fixture through real file picker, review/save, screenshots for representative screens and both themes; history/filter/manual edit regression, large text and narrow phone. Self-review, not independent certification. Physical OPPO OCR and TalkBack remain owner acceptance unless directly evidenced.
+
+Owner supplied D:/PersonalProjects/TPT-app-icons/smart-expense.png during implementation. Use exact PNG for Android/in-app icon and a 7% opacity decorative welcome backdrop. Maintain forest/mint functional surfaces for readability. No pixel edits or external upload; provenance in mobile-icon-provenance.json.

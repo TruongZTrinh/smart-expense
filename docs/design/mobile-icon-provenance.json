@@ -1,0 +1,14 @@
+{
+  "source": "D:/PersonalProjects/TPT-app-icons/smart-expense.png",
+  "authorization": "Owner provided asset path and allowed mobile UI/icon/background use, 2026-12-05",
+  "copiedTo": "apps/mobile/assets/icon.png",
+  "sha256": "7cb0c935614fe70b8f25773732f2c16c5f341e82d4159048c9d795ed7714d384",
+  "pixelsEdited": false,
+  "uses": [
+    "Android icon",
+    "welcome brand mark",
+    "decorative low-opacity welcome backdrop",
+    "in-app header"
+  ],
+  "externalUpload": false
+}

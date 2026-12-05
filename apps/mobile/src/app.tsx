@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
+  Image,
   AccessibilityInfo,
   AppState,
   FlatList,
@@ -29,7 +30,6 @@ import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import * as Notifications from "expo-notifications";
 import {
-  Leaf,
   LayoutDashboard,
   ArrowLeftRight,
   ScanLine,
@@ -311,10 +311,18 @@ export function ExpenseApp() {
         <StatusBar style={palette === tokens.dark ? "light" : "dark"} />
         <ScrollView contentContainerStyle={s.gate}>
           <View style={s.gateIntro}>
+            <Image
+              source={require("../assets/icon.png")}
+              style={s.brandBackdrop}
+              accessible={false}
+            />
             <View style={s.inline}>
-              <View style={s.gateMark}>
-                <Leaf color="#fff" size={26} />
-              </View>
+              <Image
+                source={require("../assets/icon.png")}
+                style={s.gateMark}
+                accessibilityIgnoresInvertColors
+                accessible={false}
+              />
               <Text style={s.brand}>SmartExpense.</Text>
             </View>
             <Text style={s.hero}>A clearer view{"\n"}of your money.</Text>
@@ -450,7 +458,11 @@ export function ExpenseApp() {
       <StatusBar style={ledger.settings.theme === "dark" ? "light" : "dark"} />
       <View style={s.header}>
         <View style={s.inline}>
-          <Leaf color={palette.accent} size={25} />
+          <Image
+            source={require("../assets/icon.png")}
+            style={s.headerAppIcon}
+            accessible={false}
+          />
           <Text style={s.brand}>SmartExpense.</Text>
         </View>
         <Pressable
@@ -2098,6 +2110,21 @@ function styles(p: typeof tokens.light) {
       borderColor: p.border,
     },
     homeActionPrimary: { backgroundColor: "#185B46", borderColor: "#185B46" },
+    brandBackdrop: {
+      position: "absolute",
+      width: 220,
+      height: 220,
+      right: -45,
+      top: 40,
+      opacity: 0.07,
+      resizeMode: "contain",
+    },
+    headerAppIcon: {
+      width: 29,
+      height: 29,
+      borderRadius: 8,
+      resizeMode: "contain",
+    },
     gateIntro: { gap: 24 },
     gateActions: { gap: 12 },
     gateMark: {
