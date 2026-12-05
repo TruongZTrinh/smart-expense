@@ -2131,7 +2131,6 @@ function styles(p: typeof tokens.light) {
       width: 46,
       height: 46,
       borderRadius: 15,
-      backgroundColor: "#185B46",
       alignItems: "center",
       justifyContent: "center",
     },
