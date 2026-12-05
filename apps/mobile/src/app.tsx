@@ -462,7 +462,7 @@ export function ExpenseApp() {
           <Settings color={palette.text} size={22} />
         </Pressable>
       </View>
-      {busy && (
+      {busy && tab !== "scan" && (
         <Text accessibilityLiveRegion="polite" style={s.status}>
           Working on your device…
         </Text>
@@ -558,6 +558,7 @@ export function ExpenseApp() {
         </View>
       ) : (
         <ScrollView
+          key={tab}
           contentContainerStyle={s.scroll}
           keyboardShouldPersistTaps="handled"
         >
