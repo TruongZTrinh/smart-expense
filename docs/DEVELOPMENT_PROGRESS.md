@@ -1,3 +1,11 @@
+# Mobile 0.4.0 preview delivered - 2026-12-07
+
+Mobile UI refreshed with owner-supplied icon and welcome backdrop, capture/review queue, clearer amounts and Android account/type controls. MB success-card parsing and local contrast retry included; 57 synthetic shared tests passed. Final signed two-ABI APK built, verified and copied to Delivery/Android-Previews-2026-12-04/smart-expense-0.4.0-preview-arm64.apk. Same package/signer as installable 0.3.1; no notification listener or broad storage/overlay permissions.
+
+Pre-final native synthetic MB OCR/correction/save/history and theme/manual/filter/large-text flows passed. Exact final APK install and Home/Scan renders passed; full final OCR/save rerun remains incomplete because the emulator system repeatedly ANRed under severe host memory pressure. Dedicated emulator stopped. Physical ARM64/OEM stability, original image recognition, native security/TalkBack and lifecycle remain open. Web preview unchanged. See RELEASE_0.4.0.md, VALIDATION_0.4.0.md and android-0.4.0-artifact.json. Historical checkpoints below are retained.
+
+---
+
 # Android install compatibility patch - 2026-12-05
 
 SmartExpense Android 0.3.1 (code 4) staged after owner-reported OPPO/Android13 installation failure and recalled sensitive-permission warning. Exact installer cause unconfirmed. Removed registered bank notification listener and unused overlay/broad-storage permissions; settings explain automatic bank notification capture is unavailable. Manual/image/PDF/OCR paths retained. Final build, signature/signer, compiled permission manifest, ZIP alignment and delivery copy hash passed. Owner installation/Play Protect acceptance still pending. Previous APKs and owner README preserved; no FIORA edits. Web/shared stay 0.3.0; other app code unchanged. See RELEASE_0.3.1.md and VALIDATION_0.3.1.md. New APK in Delivery/Android-Previews-2026-12-04/smart-expense-0.3.1-preview-arm64.apk.

@@ -1,3 +1,11 @@
+# Mobile 0.4.0 preview delivered - 2026-12-07
+
+Mobile UI refreshed with owner-supplied icon and welcome backdrop, capture/review queue, clearer amounts and Android account/type controls. MB success-card parsing and local contrast retry included; 57 synthetic shared tests passed. Final signed two-ABI APK built, verified and copied to Delivery/Android-Previews-2026-12-04/smart-expense-0.4.0-preview-arm64.apk. Same package/signer as installable 0.3.1; no notification listener or broad storage/overlay permissions.
+
+Pre-final native synthetic MB OCR/correction/save/history and theme/manual/filter/large-text flows passed. Exact final APK install and Home/Scan renders passed; full final OCR/save rerun remains incomplete because the emulator system repeatedly ANRed under severe host memory pressure. Dedicated emulator stopped. Physical ARM64/OEM stability, original image recognition, native security/TalkBack and lifecycle remain open. Web preview unchanged. See RELEASE_0.4.0.md, VALIDATION_0.4.0.md and android-0.4.0-artifact.json. Historical checkpoints below are retained.
+
+---
+
 # Current 0.3.0 document preview - 2026-12-04
 
 Local image/PDF ingestion, shared document classification/parsing, editable payable/item metadata and duplicate review are implemented. Standalone Android and static web previews staged. Evidence: 44 shared tests, 18 production browser cases, three packaged browser journeys; native x86_64 system-picker PDF/OCR and demo history flows passed. Physical ARM64 startup, Sharesheet/camera/gallery, native vault/biometrics, process-death recovery, real-document accuracy and secondary localization remain open. See [release](RELEASE_0.3.0.md) and [validation](VALIDATION_0.3.0.md). Historical checkpoints below remain unchanged.

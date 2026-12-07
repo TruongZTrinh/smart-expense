@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-07",
+  "status": "partial final APK acceptance; preview delivered",
+  "apkSha256": "acbbdf98c4f1ac72eb6717f37ca4c97df1671a6fb2435a313e0ebd4aac4925fd",
+  "exactFinalApkInstallPassed": true,
+  "finalHomeAndScanLightRenderedAndSelfReviewed": true,
+  "finalHomeAndScanEvidenceDate": "2026-12-05",
+  "finalFullOcrReviewSaveSmokePassed": false,
+  "finalFullSmokeBlocker": "Dedicated Android15 emulator repeatedly showed Process system is not responding. Host free physical RAM measured 270420 KiB. Retrying did not complete; no final OCR/save pass claimed. Emulator stopped.",
+  "automationCollision": "One diagnostic UI dump overlapped the runner and produced UiAutomationService already registered. Subsequent retry was sequential.",
+  "preFinalFunctionalEvidence": "mobile-0.4.0-pre-final-validation.json",
+  "preFinalNativeMbAmountVnd": 246810,
+  "preFinalNativeMbDateTime": "2026-12-05T16:25:00+07:00",
+  "originalOwnerImageVerified": false,
+  "physicalArm64Verified": false,
+  "realOwnerVaultUsed": false,
+  "dedicatedEmulatorStopped": true
+}
