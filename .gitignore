@@ -30,3 +30,11 @@ docs/builds/
 **/__pycache__/
 
 apps/web/public/pdf/
+
+# Private signing material
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key

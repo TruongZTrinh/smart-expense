@@ -1,5 +1,7 @@
 # Architecture
 
+Current Android preview (0.3.1 and later, including 0.4.0): bank notification capture is disabled. The notification-listener service is not registered; its historical implementation remains in source. Queue/service descriptions below document the retained design, not an available feature in the current preview.
+
 Local-only monorepo. No API, analytics, cloud OCR or sign-in service. Shared TypeScript deliberately contains no browser, React Native or database imports.
 
 `UI → shared validation/finance/parser → platform storage adapter`

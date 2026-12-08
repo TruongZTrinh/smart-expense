@@ -1,5 +1,7 @@
 # Security model
 
+Current Android preview (0.3.1 and later, including 0.4.0): bank notification capture is disabled. The notification-listener service is not registered; its historical implementation remains in source. Queue/service descriptions below document the retained design, not an available feature in the current preview.
+
 Protect persisted financial records against casual storage inspection and device file extraction while locked. This is not protection against compromised JavaScript, an unlocked session, root access, screen observation or a malicious browser extension.
 
 ## Web vault
