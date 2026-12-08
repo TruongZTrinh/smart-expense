@@ -15,3 +15,5 @@ Natural text such as `Ăn sáng 35k, cà phê 25k, đổ xăng 50k` becomes thre
 - ML Kit bundled Latin model: [Google Text Recognition documentation](https://developers.google.com/ml-kit/vision/text-recognition/v2/android), distributed under the applicable Google SDK terms.
 - Manrope: bundled `@fontsource-variable/manrope`, SIL Open Font License.
 - Lucide icons: ISC. App leaf mark is an original simple SVG derived from the same leaf concept; no external image assets, user photos or generated marketing claims are used.
+
+The web dev and production build commands run both OCR and PDF asset preparation before Next.js starts or exports. A fresh clone therefore generates the same local worker, WASM, language models and PDF resources as an existing development machine. English/Vietnamese model downloads happen during setup/build; recognition uses same-origin assets and does not upload user documents.

@@ -3,8 +3,8 @@
   "version": "0.3.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1 --port 3100",
-    "build": "node scripts/pdf-assets.mjs && next build --webpack && node scripts/offline.mjs",
+    "dev": "node scripts/ocr-assets.mjs && node scripts/pdf-assets.mjs && next dev --hostname 127.0.0.1 --port 3100",
+    "build": "node scripts/ocr-assets.mjs && node scripts/pdf-assets.mjs && next build --webpack && node scripts/offline.mjs",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "preview": "node scripts/serve.mjs"
