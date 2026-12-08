@@ -16,7 +16,7 @@
     "@radix-ui/react-dialog": "1.1.15",
     "@tailwindcss/postcss": "4.2.1",
     "dexie": "4.3.0",
-    "lucide-react": "0.575.0",
+    "lucide-react": "1.87.0",
     "motion": "12.34.3",
     "next": "16.4.6",
     "papaparse": "5.5.3",
